@@ -113,8 +113,12 @@ nothing changed there is no rebuild and no extra delay. Notes:
   one line (`Image ... belongs to another version ...`), pulls the new version
   and re-tags it. If the pull fails it builds locally when the repo files are
   next to the script, otherwise it warns and keeps the existing image.
-- A failed refresh never blocks starting a tunnel: the CLI warns and starts with
-  the existing image. `t-forward build` forces a local rebuild at any time.
+- A failed check or refresh never blocks starting a tunnel: the CLI warns and
+  starts with the existing image. `t-forward build` forces a local rebuild at any
+  time.
+- CLI versions 0.9.0 and 0.9.1 can do this check only with Docker 29 or newer.
+  With an older Docker they keep using the old image without a message: update
+  the CLI, or run `t-forward build` once.
 - A custom `T_FORWARD_IMAGE` name follows the same rules: the CLI only ever
   creates that image itself (by `build` or by tagging the pulled image), so an
   unlabeled one is an old build or a pulled image and is refreshed as above.
