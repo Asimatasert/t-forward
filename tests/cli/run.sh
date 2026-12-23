@@ -704,6 +704,15 @@ check "code file holds the code" test "$(cat "$SB/cfg/.auth/auth-tot/code")" = "
 rm -f "$SB/cfg/.auth/auth-tot/awaiting_code"
 tf code tot 123456;       rc 1; err_has "'tot' is not awaiting a verification code"
 
+begin "code: the auth dir's code file is always created fresh, never written through a link"
+TF_ENV=(FAKE_DOCKER_RUN_MODE=await_code)
+tf up --server s.example --user u --protocol fortinet --password-file "$SB/pw" --totp --name tot --no-prompt; rc 3
+printf 'keep me\n' >"$SB/home/other"
+ln -s "$SB/home/other" "$SB/cfg/.auth/auth-tot/code"
+tf code tot 123456; rc 0; out_has "code delivered to 'tot'"
+check "the link target is untouched" test "$(cat "$SB/home/other")" = "keep me"
+check "code is a regular file holding the code" test ! -L "$SB/cfg/.auth/auth-tot/code" -a "$(cat "$SB/cfg/.auth/auth-tot/code")" = "123456"
+
 # ================================================================ other verbs
 
 begin "logs: plain, -f before and after the name"
