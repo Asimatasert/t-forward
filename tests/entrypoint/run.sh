@@ -624,11 +624,24 @@ cfg_oc; E FORWARDS= SOCKS=false
 up_and_down 0
 rc 0; calls_are ip 0; out_lacks "return routes"
 
-begin "openconnect: return routes that cannot be installed are reported, the tunnel still comes up"
-cfg_oc; E "FORWARDS=2222|10.0.0.20|22;" FAKE_IP_ROUTING_FAIL=1
-up_and_down 0
-rc 0; calls_are socat 1; exists "$SB/auth/ready"; out_lacks "return routes installed"
-out_has "[t-forward] WARNING: cannot keep the answers of the listeners on eth0 (ip rule / ip route failed)."
+for what in route rule; do
+    begin "openconnect: a failing \`ip $what add\` is reported, the tunnel still comes up"
+    cfg_oc; E "FORWARDS=2222|10.0.0.20|22;" FAKE_IP_ROUTING_FAIL=$what
+    up_and_down 0
+    rc 0; calls_are socat 1; exists "$SB/auth/ready"; out_lacks "return routes installed"
+    out_has "[t-forward] WARNING: cannot keep the answers of the listeners on eth0 (ip rule / ip route failed; the rules need Linux 4.17 or newer)."
+done
+
+# without the port match the rule would also take the forwards' own connections
+# to the far side out of the tunnel
+for fwd in "2222|10.0.0.20|22;" "2222|10.0.0.20|22;8080|10.0.0.20|80;"; do
+    begin "openconnect: a kernel that ignores the port match keeps no rule, the tunnel still comes up ($fwd)"
+    cfg_oc; E "FORWARDS=$fwd" FAKE_IP_OLD_KERNEL=1
+    up_and_down 0
+    rc 0; exists "$SB/auth/ready"; out_lacks "return routes installed"
+    out_has "[t-forward] WARNING: cannot keep the answers of the listeners on eth0"
+    file_lacks "$SB/state/ip_rules" "100:"
+done
 
 begin "openconnect: a TOTP secret file means no round-trip with the host"
 cfg_oc; E TOTP=true; authf totp_secret base32:JBSWY3DPEHPK3PXP
@@ -784,6 +797,7 @@ begin "ipsec: forwards and SOCKS run on the published side after the SA is up"
 cfg_ipsec; E "FORWARDS=2222|10.0.0.20|22;" SOCKS=true
 up_and_down 0
 rc 0; argv_any socat -d -d "TCP-LISTEN:2222,bind=$ETH,fork,reuseaddr" TCP:10.0.0.20:22; argv microsocks 1 -i "$ETH" -p 1080
+calls_are ip 0   # no tunnel interface, so no routes that could take the answers away
 argv nft 1 -f -; check "nft ran before charon" test "$(call_file nft 1)" '<' "$(call_file ipsec 1)"
 R="$SB/state/nft.rules"
 file_has "$R" "        ct state established ct direction reply accept"
