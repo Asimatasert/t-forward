@@ -301,12 +301,15 @@ run_vpn() {
     # disabled"). Accept them, for gp only, and never renegotiate on these
     # connections. TLS versions, ciphers and the certificate check stay as they
     # are (openconnect's --allow-insecure-crypto would also allow weak ciphers).
+    # What is lost: we cannot tell whether the gateway is protected against
+    # CVE-2009-3555, so say so in the log.
     if [ "$VPN_PROTOCOL" = "gp" ]; then
         ( umask 077; mkdir -p "$PRIV_DIR" ) || fail "cannot create $PRIV_DIR"
         printf '%s\n' 'openssl_conf = init' '[init]' 'ssl_conf = ssl' '[ssl]' 'system_default = tls' \
             '[tls]' 'Options = UnsafeLegacyServerConnect,NoRenegotiation' > "$PRIV_DIR/openssl-gp.cnf" \
             || fail "cannot write $PRIV_DIR/openssl-gp.cnf"
         export OPENSSL_CONF="$PRIV_DIR/openssl-gp.cnf"
+        log "gp: secure renegotiation (RFC 5746) is not required from the gateway; renegotiation is off"
     fi
 
     # Server identity. By default openconnect verifies the gateway certificate

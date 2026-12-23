@@ -565,6 +565,7 @@ begin "openconnect: gp accepts a gateway without RFC 5746, and relaxes nothing e
 cfg_oc; E VPN_PROTOCOL=gp
 up_and_down 0
 rc 0; file_is "$SB/state/openconnect.openssl" "$GP_OPENSSL"
+out_has "[t-forward] gp: secure renegotiation (RFC 5746) is not required from the gateway; renegotiation is off"
 begin "openconnect: gp uses the same setting for the trust-on-first-use probe"
 cfg_oc; E VPN_PROTOCOL=gp SERVERCERT_TOFU=true FAKE_OC_PIN=pin-sha256:LEARNED=
 up_and_down 0
@@ -573,7 +574,7 @@ for proto in fortinet anyconnect nc pulse f5 array; do
     begin "openconnect: $proto keeps the system's OpenSSL settings"
     cfg_oc; E VPN_PROTOCOL=$proto
     up_and_down 0
-    rc 0; file_is "$SB/state/openconnect.openssl" "system default"
+    rc 0; file_is "$SB/state/openconnect.openssl" "system default"; out_lacks "RFC 5746"
 done
 
 begin "openconnect: NO_DTLS=false, empty AUTHGROUP and empty SERVERCERT add nothing"

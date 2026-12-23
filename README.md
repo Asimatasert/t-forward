@@ -272,9 +272,12 @@ Options that smooth over real-world gateways:
 - **GlobalProtect without secure renegotiation.** Some gateways do not confirm
   secure renegotiation (RFC 5746) to current OpenSSL versions, which then refuse
   the connection (`unsafe legacy renegotiation disabled`). With `protocol: gp`
-  such a gateway is accepted and renegotiation is switched off; there is nothing
-  to configure. The certificate check, TLS versions and ciphers do not change,
-  and the other protocols still refuse such a gateway.
+  such a gateway is accepted, and renegotiation is switched off for every `gp`
+  tunnel; there is nothing to configure. The certificate check, TLS versions and
+  ciphers do not change, and the other protocols still refuse such a gateway.
+  The remaining risk: if the gateway really lacks this protection, an attacker on
+  the path can put data of his own in front of your session (CVE-2009-3555), and
+  a certificate pin does not prevent that. Only an update of the gateway does.
 - **`no_dtls: true`** → tunnel over TLS only. Some gateways complete the DTLS
   (UDP) handshake but then black-hole the tunnel, stalling the connection; this
   skips UDP entirely.
