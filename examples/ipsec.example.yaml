@@ -12,7 +12,7 @@
 # One YAML file per tunnel in ~/.config/t-forward/conf.d/. Read with yq (never
 # sourced), so values need no shell quoting.
 
-name: Example Hospital IPsec
+name: Example IPsec
 type: vpn
 tags: [example, ipsec]
 
