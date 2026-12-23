@@ -13,10 +13,13 @@
 #   certpin    refuse a certificate that does not match --servercert, exit 1
 #   exit       exit at once with FAKE_OC_RC (default 1)
 # FAKE_OC_PIN: the pin a trust-on-first-use probe (--non-inter) prints.
+# $FAKE_STATE/openconnect.openssl gets, per call, the content of the OpenSSL
+# config the call would use, or one line "system default".
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=_common.sh
 . "$here/_common.sh"
 record openconnect "$@"
+{ if [ -n "${OPENSSL_CONF:-}" ]; then cat "$OPENSSL_CONF"; else echo "system default"; fi; } >>"$FS/openconnect.openssl"
 
 case " $* " in
     *" --non-inter "*)   # the TOFU probe: prints the pin and fails

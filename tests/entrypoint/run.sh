@@ -558,6 +558,24 @@ argv openconnect 1 --protocol=gp vpn.example.com:10443 --user=username1 --passwd
     --servercert pin-sha256:AAAA= --authgroup Staff --no-dtls --token-mode=totp "--token-secret=@$SB/auth/totp_secret"
 absent "$SB/auth/awaiting_code"; out_lacks "waiting for verification code"
 
+# The exact content matters: these two options are all that may differ from the
+# system default (no other TLS version, cipher or security level).
+GP_OPENSSL=$'openssl_conf = init\n[init]\nssl_conf = ssl\n[ssl]\nsystem_default = tls\n[tls]\nOptions = UnsafeLegacyServerConnect,NoRenegotiation'
+begin "openconnect: gp accepts a gateway without RFC 5746, and relaxes nothing else"
+cfg_oc; E VPN_PROTOCOL=gp
+up_and_down 0
+rc 0; file_is "$SB/state/openconnect.openssl" "$GP_OPENSSL"
+begin "openconnect: gp uses the same setting for the trust-on-first-use probe"
+cfg_oc; E VPN_PROTOCOL=gp SERVERCERT_TOFU=true FAKE_OC_PIN=pin-sha256:LEARNED=
+up_and_down 0
+rc 0; calls_are openconnect 2; file_is "$SB/state/openconnect.openssl" "$GP_OPENSSL"$'\n'"$GP_OPENSSL"
+for proto in fortinet anyconnect nc pulse f5 array; do
+    begin "openconnect: $proto keeps the system's OpenSSL settings"
+    cfg_oc; E VPN_PROTOCOL=$proto
+    up_and_down 0
+    rc 0; file_is "$SB/state/openconnect.openssl" "system default"
+done
+
 begin "openconnect: NO_DTLS=false, empty AUTHGROUP and empty SERVERCERT add nothing"
 cfg_oc; E NO_DTLS=false AUTHGROUP= SERVERCERT=
 up_and_down 0

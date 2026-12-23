@@ -295,6 +295,20 @@ run_vpn() {
     install_return_routes
     mkfifo "$PIPE"
 
+    # Since 3.4 OpenSSL signals secure renegotiation (RFC 5746) with a TLS
+    # extension instead of a cipher suite value. Some GlobalProtect gateways only
+    # answer the old form, and OpenSSL refuses them ("unsafe legacy renegotiation
+    # disabled"). Accept them, for gp only, and never renegotiate on these
+    # connections. TLS versions, ciphers and the certificate check stay as they
+    # are (openconnect's --allow-insecure-crypto would also allow weak ciphers).
+    if [ "$VPN_PROTOCOL" = "gp" ]; then
+        ( umask 077; mkdir -p "$PRIV_DIR" ) || fail "cannot create $PRIV_DIR"
+        printf '%s\n' 'openssl_conf = init' '[init]' 'ssl_conf = ssl' '[ssl]' 'system_default = tls' \
+            '[tls]' 'Options = UnsafeLegacyServerConnect,NoRenegotiation' > "$PRIV_DIR/openssl-gp.cnf" \
+            || fail "cannot write $PRIV_DIR/openssl-gp.cnf"
+        export OPENSSL_CONF="$PRIV_DIR/openssl-gp.cnf"
+    fi
+
     # Server identity. By default openconnect verifies the gateway certificate
     # against the system CA store and refuses anything else - an attacker on the
     # path cannot get a self-signed certificate accepted, so the password is

@@ -269,6 +269,12 @@ Options that smooth over real-world gateways:
     use `servercert` where you can verify the pin first. Only meaningful for
     gateways with a self-signed/private certificate (a CA-signed one is verified
     normally and nothing is pinned).
+- **GlobalProtect without secure renegotiation.** Some gateways do not confirm
+  secure renegotiation (RFC 5746) to current OpenSSL versions, which then refuse
+  the connection (`unsafe legacy renegotiation disabled`). With `protocol: gp`
+  such a gateway is accepted and renegotiation is switched off; there is nothing
+  to configure. The certificate check, TLS versions and ciphers do not change,
+  and the other protocols still refuse such a gateway.
 - **`no_dtls: true`** → tunnel over TLS only. Some gateways complete the DTLS
   (UDP) handshake but then black-hole the tunnel, stalling the connection; this
   skips UDP entirely.
