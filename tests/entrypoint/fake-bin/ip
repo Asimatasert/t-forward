@@ -4,19 +4,38 @@
 # unfiltered listing shows a virtual IP once a fake ipsec installed one
 # ($FAKE_STATE/vip). The output has the shape of `ip -4 addr show`.
 # `ip -4 route show dev eth0` prints the routes Docker gives a container. What
-# changes routing (`ip route add`, `ip rule add`) is recorded and does nothing;
-# FAKE_IP_ROUTING_FAIL=1: it fails like on a kernel that lacks the feature.
+# changes routing (`ip route add`, `ip rule add|del`) is recorded; the rules are
+# kept in $FAKE_STATE/ip_rules for `ip rule show`.
+# FAKE_IP_ROUTING_FAIL=route|rule: adding a route / a rule fails.
+# FAKE_IP_OLD_KERNEL=1: like Linux before 4.17, which ignores the port match of a
+# rule instead of rejecting it. The next rule is then the same one and is refused.
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 FS=${FAKE_STATE:?FAKE_STATE not set}
 case "$*" in
     "-4 route show dev eth0")
         echo "default via 172.17.0.1 "
         echo "172.17.0.0/16 proto kernel scope link src ${FAKE_ETH_IP:-172.17.0.2} " ;;
-    "route add "*|"rule add "*)
+    "route add "*|"rule add "*|"rule del "*)
         # shellcheck source=_common.sh
         . "$here/_common.sh"
         record ip "$@"
-        [ -z "${FAKE_IP_ROUTING_FAIL:-}" ] || { echo "RTNETLINK answers: Operation not supported" >&2; exit 2; } ;;
+        [ "${FAKE_IP_ROUTING_FAIL:-}" != "$1" ] || { echo "RTNETLINK answers: Operation not supported" >&2; exit 2; }
+        touch "$FS/ip_rules"
+        case "$1 $2" in
+            "rule add")  # rule add priority N SELECTOR... lookup TABLE
+                prio=$4; shift 4; rule="$*"
+                [ -z "${FAKE_IP_OLD_KERNEL:-}" ] || rule=$(sed -E 's/ ipproto [^ ]+ sport [^ ]+//' <<<"$rule")
+                if grep -qxF -- "$prio:"$'\t'"$rule" "$FS/ip_rules"; then echo "RTNETLINK answers: File exists" >&2; exit 2; fi
+                printf '%s:\t%s\n' "$prio" "$rule" >>"$FS/ip_rules" ;;
+            "rule del")  # rule del priority N: removes one rule
+                n=$(grep -n "^$4:" "$FS/ip_rules" | head -n 1 | cut -d: -f1)
+                [ -n "$n" ] || { echo "RTNETLINK answers: No such file or directory" >&2; exit 2; }
+                sed -i "${n}d" "$FS/ip_rules" ;;
+        esac ;;
+    "rule show")
+        printf '0:\tfrom all lookup local\n'
+        cat "$FS/ip_rules" 2>/dev/null
+        printf '32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n' ;;
     "-4 addr show eth0")
         [ -z "${FAKE_NO_ETH0:-}" ] || exit 0
         echo "2: eth0@if7: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP"

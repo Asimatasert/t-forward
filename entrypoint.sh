@@ -217,8 +217,14 @@ install_return_routes() {
     for port in "${ports[@]}"; do
         ip rule add priority 100 from "$ETH_IP" ipproto tcp sport "$port" lookup "$table" || failed=1
     done
+    # Older kernels do not reject the port match, they ignore it. Without it the
+    # rule would also take the forwards' own connections out of the tunnel.
+    if ip rule show | awk '/^100:/ && !/ sport / { bad = 1 } END { exit !bad }'; then
+        for port in "${ports[@]}"; do ip rule del priority 100 2>/dev/null || break; done
+        failed=1
+    fi
     if [ -n "$failed" ]; then
-        log "WARNING: cannot keep the answers of the listeners on eth0 (ip rule / ip route failed). If the gateway pushes a default route, ports published on a non-loopback address will not answer."
+        log "WARNING: cannot keep the answers of the listeners on eth0 (ip rule / ip route failed; the rules need Linux 4.17 or newer). If the gateway pushes a default route, ports published on a non-loopback address will not answer."
     else
         log "return routes installed: the listeners answer through eth0, not through the tunnel"
     fi

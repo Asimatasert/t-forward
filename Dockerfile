@@ -24,7 +24,7 @@ RUN apk add --no-cache build-base curl \
 FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 # openconnect -> SSL-VPN (fortinet/gp/anyconnect/...); strongswan -> IPsec/IKE
-# (FortiGate dialup: PSK + XAuth), the two families most hospital gateways speak.
+# (FortiGate dialup: PSK + XAuth), the two families most VPN gateways speak.
 # nftables -> the entrypoint's filter that keeps the far side of a vpn tunnel
 # away from the forwards / SOCKS proxy.
 RUN apk add --no-cache bash openconnect socat iproute2 openssh-client sshpass \
