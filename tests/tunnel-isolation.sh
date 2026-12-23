@@ -10,17 +10,25 @@
 # that closes both must not break the tunnel's own return traffic, so that is
 # checked too.
 #
+# The other direction is covered as well: the gateway here is a full-tunnel one
+# (it moves the default route into the tunnel), and what the listeners answer to
+# their clients must still leave on the published side, not through the tunnel.
+#
 # No VPN server and no outside network are involved. The real entrypoint runs in
 # vpn mode with the privileges the CLI gives it; only `openconnect` is replaced
 # by a stand-in that builds a real tun0 to a "peer" container (socat TUN over
 # UDP, addresses from 192.0.2.0/30):
 #
 #   client ---eth0--- [tunnel container] ---tun0 ~~~ tun0--- peer
-#   (published side)                                 (far side: the VPN gateway,
-#                                                     192.0.2.2 and 198.51.100.1)
+#   router ---eth0-'                                 (far side: the VPN gateway,
+#   (published side)                                  192.0.2.2 and 198.51.100.1)
 #
 # The client is the legitimate user (it reaches eth0 the way a published port
-# does). The peer plays the gateway and a host behind it:
+# does). The router stands for the Docker host with a user on another machine:
+# it is the tunnel container's default gateway and connects from 203.0.113.50,
+# an address outside the Docker network (Docker keeps the source address of a
+# connection to a port published on a non-loopback address).
+# The peer plays the gateway and a host behind it:
 #   (a) legitimate use: the client reaches a far-side service through a forward
 #       and through the SOCKS proxy. Towards 192.0.2.2 the tunnel container
 #       uses its tun0 address as source; towards 198.51.100.1 it uses its eth0
@@ -31,6 +39,9 @@
 #       into the tunnel and tries the listeners. Must fail.
 #   (c) attack: the peer routes UDP for the client into the tunnel, i.e. asks
 #       the tunnel container to forward it. Must not arrive.
+#   (d) return path: the user on another machine, and a client whose own address
+#       is covered by a route the gateway pushed, get their answers, and none of
+#       these answers shows up on the far side.
 #
 # Needs docker on the host. The image under test is built beforehand
 # (docker build -t <image> .).
@@ -40,14 +51,15 @@ set -u
 
 IMG=${1:-t-forward:test}
 PFX="${TEST_NAME_PREFIX:-tf-tunnel-iso}-$$"
-TUNNEL="$PFX-tunnel"; PEER="$PFX-peer"; CLIENT="$PFX-client"; NET="$PFX-net"
+TUNNEL="$PFX-tunnel"; PEER="$PFX-peer"; CLIENT="$PFX-client"; ROUTER="$PFX-router"; NET="$PFX-net"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/$PFX.XXXXXX") || exit 2
 FAR1=192.0.2.2      # the peer's tunnel address
 FAR2=198.51.100.1   # a second far-side address, reached with the eth0 address as source
+REMOTE=203.0.113.50 # a client outside the Docker network
 fails=0
 
 cleanup() {
-    docker rm -f "$TUNNEL" "$PEER" "$CLIENT" >/dev/null 2>&1
+    docker rm -f "$TUNNEL" "$PEER" "$CLIENT" "$ROUTER" >/dev/null 2>&1
     docker network rm "$NET" >/dev/null 2>&1
     docker run --rm --name "$PFX-cleanup" -v "$WORK:/w" --user 0 --entrypoint sh "$IMG" \
         -c 'rm -rf /w/auth' >/dev/null 2>&1
@@ -103,6 +115,21 @@ forward_banner() { # forward_banner CONTAINER PORT
         "$eth_ip" "$2" 2>/dev/null
 }
 
+# the same two from the client outside the Docker network
+remote_banner() { # remote_banner PORT
+    docker exec "$ROUTER" timeout 8 socat -u "TCP:$eth_ip:$1,bind=$REMOTE" - 2>/dev/null | head -n 1
+}
+remote_socks_hello() {
+    docker exec "$ROUTER" timeout 8 bash -c \
+        'printf "\005\001\000" | socat -t 3 - "TCP:$0:1080,bind=$1" | head -c 2 | od -An -tx1' \
+        "$eth_ip" "$REMOTE" 2>/dev/null | tr -d ' \n'
+}
+
+# packets for $REMOTE that came out of the far end of the tunnel
+far_side_saw() {
+    docker exec "$PEER" nft list table ip seen 2>/dev/null | sed -n 's/.*counter packets \([0-9]*\) .*/\1/p'
+}
+
 # Stand-in for openconnect: a tun0 whose packets travel to the peer over UDP.
 # Nothing else of the entrypoint is replaced.
 cat >"$WORK/openconnect" <<'EOF'
@@ -116,6 +143,9 @@ done
 # a far-side host that is reached with the eth0 address as the tunnel source
 eth=$(ip -4 addr show eth0 | awk '/inet /{print $2}' | cut -d/ -f1)
 ip route add "${TEST_VPN_FAR2}/32" dev tun0 src "$eth" || exit 1
+# full tunnel: the default route moves into the tunnel, the way vpnc-script does
+# it when the gateway pushes one (the peer stays reachable, it is on-link)
+ip route replace default dev tun0 || exit 1
 echo "stand-in openconnect: tun0 is up"
 wait
 EOF
@@ -134,22 +164,40 @@ docker run -d --name "$CLIENT" --network "$NET" --entrypoint socat "$IMG" \
 docker exec -d "$CLIENT" socat -u UDP-RECV:9999 OPEN:/tmp/udp.log,creat,append
 # far side: the other end of the tunnel, with a service on both of its addresses
 # (rp_filter is loosened in this container only: it accepts tunnel packets
-# whose source is the tunnel container's eth0 address)
+# whose source is the tunnel container's eth0 address). It routes for nobody, so
+# an answer that ends up here instead of at the client is lost.
 docker run -d --name "$PEER" --network "$NET" --user 0 --cap-add NET_ADMIN --device /dev/net/tun \
-    --sysctl net.ipv4.conf.all.rp_filter=2 --entrypoint socat "$IMG" \
+    --sysctl net.ipv4.conf.all.rp_filter=2 --sysctl net.ipv4.ip_forward=0 --entrypoint socat "$IMG" \
     UDP-LISTEN:5555,reuseaddr TUN:192.0.2.2/30,tun-name=tun0,iff-up,iff-no-pi >/dev/null \
     || { echo "cannot start the peer container"; exit 2; }
 docker exec "$PEER" ip addr add "$FAR2/32" dev lo || { echo "cannot set up the peer container"; exit 2; }
 docker exec -d "$PEER" socat TCP-LISTEN:7777,fork,reuseaddr 'SYSTEM:echo far-ok'
+docker exec -i "$PEER" nft -f - <<EOF || { echo "cannot set up the packet counter"; exit 2; }
+table ip seen {
+    chain pre {
+        type filter hook prerouting priority -300; policy accept;
+        iifname "tun0" ip daddr $REMOTE counter
+    }
+}
+EOF
 client_ip=$(ip_of "$CLIENT")
+# published side, seen from another machine. It routes for nobody, so an answer
+# to the on-link client that takes a detour through it is lost.
+docker run -d --name "$ROUTER" --network "$NET" --user 0 --cap-add NET_ADMIN \
+    --sysctl net.ipv4.ip_forward=0 --entrypoint sleep "$IMG" 600 >/dev/null \
+    || { echo "cannot start the router container"; exit 2; }
+docker exec "$ROUTER" ip addr add "$REMOTE/32" dev lo || { echo "cannot set up the router container"; exit 2; }
 
-# the tunnel container, started the way the CLI starts a vpn tunnel
+# the tunnel container, started the way the CLI starts a vpn tunnel, except that
+# its default gateway is the router container instead of the Docker host
 docker run -d --name "$TUNNEL" --network "$NET" \
     --user 0 --cap-add NET_ADMIN --device /dev/net/tun \
     -e TUNNEL_TYPE=vpn -e VPN_SERVER=gateway.invalid -e VPN_PROTOCOL=fortinet -e VPN_USER=u \
     -e FORWARDS="10001|$client_ip|8080;10002|$FAR1|7777;10003|$FAR2|7777;" -e SOCKS=true \
     -e CONNECT_TIMEOUT=30 -e TEST_VPN_PEER="$(ip_of "$PEER")" -e TEST_VPN_FAR2="$FAR2" \
-    -v "$WORK/auth:/auth" -v "$WORK/openconnect:/usr/bin/openconnect:ro" "$IMG" >/dev/null \
+    -v "$WORK/auth:/auth" -v "$WORK/openconnect:/usr/bin/openconnect:ro" \
+    --entrypoint bash "$IMG" -c 'ip route replace default via "$0" dev eth0 && exec /entrypoint.sh' \
+    "$(ip_of "$ROUTER")" >/dev/null \
     || { echo "cannot start the tunnel container"; exit 2; }
 
 up() { docker logs "$TUNNEL" 2>&1 | grep -q '\[t-forward\] READY' \
@@ -186,6 +234,8 @@ docker exec "$PEER" ip route get "$eth_ip" ipproto tcp dport 1080 2>/dev/null | 
 check "far-side peer routes TCP for the eth0 address into the tunnel" $?
 docker exec "$TUNNEL" ip route get "$FAR2" 2>/dev/null | grep -q "dev tun0 src $eth_ip "
 check "the tunnel container uses its eth0 address as source towards $FAR2" $?
+docker exec "$TUNNEL" ip route show default 2>/dev/null | grep -q 'dev tun0'
+check "the gateway moved the default route of the tunnel container into the tunnel" $?
 
 echo "# published side (must work)"
 expect "client on the published side talks to the SOCKS proxy" 0500 "$(socks_hello "$CLIENT")"
@@ -216,6 +266,19 @@ check "far-side peer routes UDP for the client into the tunnel" $?
 for i in 1 2 3; do udp_send through-tunnel; done
 sleep 2
 refused "the tunnel container does not forward far-side packets to the client" "$(udp_log | grep -v -x direct | sort -u)"
+
+echo "# (d) answers of the listeners stay on the published side (full tunnel)"
+expect "client outside the Docker network talks to the SOCKS proxy" 0500 "$(remote_socks_hello)"
+expect "client outside the Docker network uses a forward to the far side" far-ok "$(remote_banner 10002)"
+expect "client outside the Docker network uses a forward, eth0 address as tunnel source" far-ok "$(remote_banner 10003)"
+expect "none of the answers to it came out of the far end of the tunnel" 0 "$(far_side_saw)"
+before=$(far_side_saw)
+docker exec "$TUNNEL" ping -c 1 -W 1 "$REMOTE" >/dev/null 2>&1
+expect "control: the far side does see what the tunnel container itself sends to that address" yes \
+    "$([ "$(far_side_saw)" -gt "$before" ] && echo yes)"
+docker exec "$TUNNEL" ip route add "$client_ip/32" dev tun0
+expect "client covered by a pushed route talks to the SOCKS proxy" 0500 "$(socks_hello "$CLIENT")"
+docker exec "$TUNNEL" ip route del "$client_ip/32" dev tun0
 
 echo "# published side and tunnel still work afterwards"
 expect "client on the published side talks to the SOCKS proxy" 0500 "$(socks_hello "$CLIENT")"

@@ -113,8 +113,12 @@ nothing changed there is no rebuild and no extra delay. Notes:
   one line (`Image ... belongs to another version ...`), pulls the new version
   and re-tags it. If the pull fails it builds locally when the repo files are
   next to the script, otherwise it warns and keeps the existing image.
-- A failed refresh never blocks starting a tunnel: the CLI warns and starts with
-  the existing image. `t-forward build` forces a local rebuild at any time.
+- A failed check or refresh never blocks starting a tunnel: the CLI warns and
+  starts with the existing image. `t-forward build` forces a local rebuild at any
+  time.
+- CLI versions 0.9.0 and 0.9.1 can do this check only with Docker 29 or newer.
+  With an older Docker they keep using the old image without a message: update
+  the CLI, or run `t-forward build` once.
 - A custom `T_FORWARD_IMAGE` name follows the same rules: the CLI only ever
   creates that image itself (by `build` or by tagging the pulled image), so an
   unlabeled one is an old build or a pulled image and is refreshed as above.
@@ -423,6 +427,14 @@ is rebuilt automatically on the next `up` (see
 image until you restart them. The
 host port is `127.0.0.1` by default, or `T_FORWARD_BIND` (e.g. a Tailscale IP)
 to share forwards on a trusted network.
+
+Answers from the listeners leave through `eth0` again, whatever routes the
+gateway pushes. With a full-tunnel gateway (one that pushes a default route) they
+would otherwise follow that route into the tunnel: a client on another machine
+would never get a reply, and the far side would receive the stray packets. An
+openconnect tunnel therefore sends packets from the listener ports through a
+routing table that holds only the `eth0` routes. The routing rules match on the
+port, which needs Linux ≥ 4.17 on the Docker host.
 
 ### The auth bridge
 

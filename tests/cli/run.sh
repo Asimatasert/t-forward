@@ -826,6 +826,11 @@ begin "image refresh: failed rebuild warns and still starts with the old image"
 TF_ENV=(FAKE_DOCKER_IMG_HASH=0000stale FAKE_DOCKER_BUILD_FAIL=1)
 tf "${ADHOC_LOCAL[@]}"; rc 0
 err_has "rebuild failed; continuing with the existing t-forward:latest"; has_call run
+begin "image refresh: the check itself fails -> warning, tunnel still starts with the old image"
+TF_ENV=(FAKE_DOCKER_IMG_HASH=0000stale FAKE_DOCKER_IMG_CHECK_FAIL=1)
+tf "${ADHOC_LOCAL[@]}"; rc 0
+err_has "cannot check whether t-forward:latest is out of date"; err_has "template parsing error"
+no_call build; no_call pull; has_call run
 begin "image refresh: no build files next to the CLI -> no stale check"
 mkdir -p "$SB/lonely"; cp "$TF" "$SB/lonely/t-forward"
 TF_ENV=(FAKE_DOCKER_IMG_HASH=0000stale)
