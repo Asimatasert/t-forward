@@ -28,7 +28,8 @@
 #     (the fake output texts model the strings entrypoint.sh greps for; they were
 #     not captured from a real gateway)
 #   - tun0 / XFRM / route creation, eth0 detection on a real interface
-#   - what the nft ruleset does to real packets (tests/tunnel-isolation.sh)
+#   - what the nft ruleset and the return routes do to real packets
+#     (tests/tunnel-isolation.sh)
 #   - uid 0 vs uid 10001 file-permission effects inside the container
 #   - PID-1 signal semantics (see tests/entrypoint "shutdown" scenarios: the
 #     entrypoint is observed as an ordinary process; the PID-1 effect is argued
@@ -605,6 +606,30 @@ rc 1; out_has "ERROR: cannot install the packet filter that keeps the far side o
 out_lacks "IPsec match"
 calls_are openconnect 0; calls_are socat 0; calls_are microsocks 0; absent "$SB/auth/ready"
 
+begin "openconnect: the listeners answer through eth0, whatever routes the gateway pushes"
+cfg_oc; E "FORWARDS=2222|10.0.0.20|22;;8080|10.0.0.20|80;" SOCKS=true
+up_and_down 0
+rc 0; calls_are ip 5
+argv ip 1 route add default via 172.17.0.1 dev eth0 table 100
+argv ip 2 route add 172.17.0.0/16 proto kernel scope link src "$ETH" dev eth0 table 100
+argv ip 3 rule add priority 100 from "$ETH" ipproto tcp sport 2222 lookup 100
+argv ip 4 rule add priority 100 from "$ETH" ipproto tcp sport 8080 lookup 100
+argv ip 5 rule add priority 100 from "$ETH" ipproto tcp sport 1080 lookup 100
+check "eth0's routes were copied before openconnect could change them" \
+    test "$(call_file ip 5)" '<' "$(call_file openconnect 1)"
+out_has "[t-forward] return routes installed: the listeners answer through eth0, not through the tunnel"
+
+begin "openconnect: no listeners, no return routes"
+cfg_oc; E FORWARDS= SOCKS=false
+up_and_down 0
+rc 0; calls_are ip 0; out_lacks "return routes"
+
+begin "openconnect: return routes that cannot be installed are reported, the tunnel still comes up"
+cfg_oc; E "FORWARDS=2222|10.0.0.20|22;" FAKE_IP_ROUTING_FAIL=1
+up_and_down 0
+rc 0; calls_are socat 1; exists "$SB/auth/ready"; out_lacks "return routes installed"
+out_has "[t-forward] WARNING: cannot keep the answers of the listeners on eth0 (ip rule / ip route failed)."
+
 begin "openconnect: a TOTP secret file means no round-trip with the host"
 cfg_oc; E TOTP=true; authf totp_secret base32:JBSWY3DPEHPK3PXP
 up_and_down 0
@@ -921,6 +946,7 @@ out_has "forward: $ETH:2222 -> 10.0.0.40:22 (via ssh)"; out_has "forward: $ETH:5
 out_has "SOCKS5 (ssh -D) on $ETH:1080"; out_has "connecting to username1@10.0.0.30:22"
 out_has "[t-forward] READY"; out_has "[t-forward] ssh exited with status 255"
 calls_are nft 0   # no tunnel interface, no NET_ADMIN: nothing to filter
+calls_are ip 0    # and no gateway that pushes routes
 
 begin "ssh: password auth goes through sshpass -f, with no BatchMode and no -i"
 cfg_ssh; rm "$SB/auth/ssh_key"; authf password s3cret; E "FORWARDS=2222|10.0.0.40|22;" SSH_PORT=2200
@@ -1005,7 +1031,7 @@ start_ep
 check "tunnel comes up (ready marker)" await_ready
 argv_any socat -d -d "TCP-LISTEN:8080,bind=$ETH,fork,reuseaddr" TCP:10.0.0.5:80
 argv_any socat -d -d "TCP-LISTEN:9100,bind=$ETH,fork,reuseaddr" TCP:192.0.2.77:9100
-calls_are socat 2; calls_are microsocks 0; calls_are nft 0
+calls_are socat 2; calls_are microsocks 0; calls_are nft 0; calls_are ip 0
 check "the entrypoint keeps running" ep_alive
 kill -TERM "$EP_PID"; finish_ep
 out_has "forward: $ETH:8080 -> 10.0.0.5:80"; out_has "forward: $ETH:9100 -> 192.0.2.77:9100"; out_has "[t-forward] READY"

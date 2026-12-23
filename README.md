@@ -424,6 +424,14 @@ image until you restart them. The
 host port is `127.0.0.1` by default, or `T_FORWARD_BIND` (e.g. a Tailscale IP)
 to share forwards on a trusted network.
 
+Answers from the listeners leave through `eth0` again, whatever routes the
+gateway pushes. With a full-tunnel gateway (one that pushes a default route) they
+would otherwise follow that route into the tunnel: a client on another machine
+would never get a reply, and the far side would receive the stray packets. An
+openconnect tunnel therefore sends packets from the listener ports through a
+routing table that holds only the `eth0` routes. The routing rules match on the
+port, which needs Linux ≥ 4.17 on the Docker host.
+
 ### The auth bridge
 
 Credentials never sit on the host command line or in the container's env. `up`
