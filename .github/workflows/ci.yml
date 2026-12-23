@@ -117,6 +117,22 @@ jobs:
         # needs docker with /dev/net/tun and nftables in the runner's kernel
         run: tests/tunnel-isolation.sh t-forward:test
 
+  gp-renegotiation:
+    name: GlobalProtect gateway without RFC 5746 (docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck the test
+        run: shellcheck --severity=warning tests/gp-renegotiation.sh
+      - name: Build the image under test
+        run: docker build -t t-forward:test .
+      - name: tests/gp-renegotiation.sh
+        # needs docker with /dev/net/tun; the test gateway installs gnutls-utils
+        run: tests/gp-renegotiation.sh t-forward:test
+
   cli-blackbox:
     name: CLI black-box tests (fake docker)
     runs-on: ubuntu-latest
