@@ -127,8 +127,13 @@ image_status() {
     # image ID and digests first: neither contains a `|`, the config JSON may.
     # (`index .Config.Labels` errors on an image without labels, so read the
     # whole config and pick the label out of it.)
-    info=$(docker image inspect -f '{{.Id}}|{{join .RepoDigests " "}}|{{json .Config}}' "$IMAGE" 2>/dev/null) \
-        || { echo current; return 0; }
+    # `range`, not `join`: Docker CLIs before 29 look up `.Id` in the raw JSON, and
+    # their `join` rejects the digests there, so the template failed every time.
+    info=$(docker image inspect -f '{{.Id}}|{{range .RepoDigests}}{{.}} {{end}}|{{json .Config}}' "$IMAGE") || {
+        warn "cannot check whether $IMAGE is out of date; continuing with it (run 't-forward build' to rebuild it)"
+        echo current
+        return 0
+    }
     id=${info%%|*}
     rest=${info#*|}
     digests=${rest%%|*}
