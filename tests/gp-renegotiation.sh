@@ -47,7 +47,7 @@ docker run -d --name "$GW" --network "$NET" --user 0 --entrypoint sh "$IMG" -c '
 i=0
 until docker exec "$GW" bash -c ': </dev/tcp/127.0.0.1/443' 2>/dev/null; do
     i=$((i + 1))
-    [ "$i" -lt 60 ] || { echo "the test gateway did not start:" >&2; docker logs "$GW" >&2; exit 2; }
+    [ "$i" -lt 180 ] || { echo "the test gateway did not start:" >&2; docker logs "$GW" >&2; exit 2; }
     sleep 1
 done
 PIN=$(docker exec "$GW" cat /tmp/pin)
@@ -78,7 +78,10 @@ log_has "$CONNECTED" && ! log_has "$REFUSED"
 check "gp: a gateway that does not confirm secure renegotiation is accepted" $?
 
 connect gp "pin-sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-! log_has "$CONNECTED" && ! log_has "$REFUSED" && log_has "certificate"
+# openconnect's own message about the pin: the certificate is self-signed, so it
+# would be refused without a pin as well, and the entrypoint's error only shows
+# that a pin was configured, not that openconnect got it
+! log_has "$CONNECTED" && ! log_has "$REFUSED" && log_has "specified via --servercert match"
 check "gp: a certificate that does not match the pin is still refused" $?
 
 # also proves that this gateway triggers the refusal at all
