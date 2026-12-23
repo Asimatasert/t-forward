@@ -182,6 +182,48 @@ EOF
     log "tunnel filter installed: ${ETH_IP} accepts new connections arriving on eth0 only; nothing is forwarded"
 }
 
+# install_return_routes - what the forwards / SOCKS proxy answer leaves through
+# eth0, whatever routes the gateway pushes. Called before the tunnel process
+# starts, while eth0 still has the routes Docker gave it.
+#
+# A full-tunnel gateway moves the container's default route to tun0, and a
+# split-tunnel one may push a route that covers the client's network. A client
+# on another machine keeps its own source address when the port is published on
+# a non-loopback address (T_FORWARD_BIND), so the answers to it would follow
+# those routes: the connection never completes, and the far side receives
+# packets that are not meant for it.
+#
+# Packets sent from a listener port therefore use a routing table of their own,
+# a copy of eth0's routes. The rules match the port and not only the address:
+# when the tunnel's own source address is the eth0 address (see above), the
+# forwards' connections to the far side carry it too and must stay in the tunnel.
+#
+# Port matches in routing rules need Linux >= 4.17. Not fatal when this fails:
+# ports published on loopback work without it (Docker connects to those from an
+# address on eth0's own network).
+install_return_routes() {
+    local table=100 specs=() ports=() spec port route failed=""
+    IFS=';' read -ra specs <<<"${FORWARDS:-}"
+    for spec in "${specs[@]}"; do
+        [ -z "$spec" ] || ports+=("${spec%%|*}")
+    done
+    [ "${SOCKS:-false}" != "true" ] || ports+=(1080)
+    [ "${#ports[@]}" -gt 0 ] || return 0
+
+    while read -r route; do
+        # shellcheck disable=SC2086  # word splitting intended: ip(8) arguments
+        ip route add $route dev eth0 table "$table" || failed=1
+    done < <(ip -4 route show dev eth0)
+    for port in "${ports[@]}"; do
+        ip rule add priority 100 from "$ETH_IP" ipproto tcp sport "$port" lookup "$table" || failed=1
+    done
+    if [ -n "$failed" ]; then
+        log "WARNING: cannot keep the answers of the listeners on eth0 (ip rule / ip route failed). If the gateway pushes a default route, ports published on a non-loopback address will not answer."
+    else
+        log "return routes installed: the listeners answer through eth0, not through the tunnel"
+    fi
+}
+
 start_socat_forwards() {
     local spec lport rhost rport
     [ -n "${FORWARDS:-}" ] || return 0
@@ -244,6 +286,7 @@ run_vpn() {
     [ -s "$AUTH/password" ] || fail "/auth/password is missing"
 
     install_tunnel_filter
+    install_return_routes
     mkfifo "$PIPE"
 
     # Server identity. By default openconnect verifies the gateway certificate

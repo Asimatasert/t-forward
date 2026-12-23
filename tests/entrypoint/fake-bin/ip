@@ -3,8 +3,20 @@
 # address once a fake openconnect brought it up ($FAKE_STATE/tun0_up), and the
 # unfiltered listing shows a virtual IP once a fake ipsec installed one
 # ($FAKE_STATE/vip). The output has the shape of `ip -4 addr show`.
+# `ip -4 route show dev eth0` prints the routes Docker gives a container. What
+# changes routing (`ip route add`, `ip rule add`) is recorded and does nothing;
+# FAKE_IP_ROUTING_FAIL=1: it fails like on a kernel that lacks the feature.
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 FS=${FAKE_STATE:?FAKE_STATE not set}
 case "$*" in
+    "-4 route show dev eth0")
+        echo "default via 172.17.0.1 "
+        echo "172.17.0.0/16 proto kernel scope link src ${FAKE_ETH_IP:-172.17.0.2} " ;;
+    "route add "*|"rule add "*)
+        # shellcheck source=_common.sh
+        . "$here/_common.sh"
+        record ip "$@"
+        [ -z "${FAKE_IP_ROUTING_FAIL:-}" ] || { echo "RTNETLINK answers: Operation not supported" >&2; exit 2; } ;;
     "-4 addr show eth0")
         [ -z "${FAKE_NO_ETH0:-}" ] || exit 0
         echo "2: eth0@if7: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP"
