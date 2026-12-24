@@ -252,8 +252,8 @@ secret is stored:
 
 - **Telegram** — the bot asks you when a tunnel waits, you answer in the chat.
   See [Codes by Telegram](#codes-by-telegram).
-- **Your phone** — an automation reads the SMS and sends the code to
-  `POST /totp/<name> {code}`. The
+- **Your phone** — an automation sends the SMS to `POST /totp/<name>`, as
+  `{"code": "123456"}` or the whole message as `{"text": "…"}`. The
   [wiki](https://github.com/Asimatasert/t-forward/wiki) shows it step by step for
   the iPhone.
 - **A mailbox or a command** — `vpn.totp_imap`, or `totp_command:` whose stdout

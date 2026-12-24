@@ -297,7 +297,8 @@ func (a *Actions) handleCode(w http.ResponseWriter, r *http.Request) {
 	a.deliverCode(w, r, body["name"], body["code"])
 }
 
-// handleTotp: POST /totp/<name>, code from JSON body {code} or ?code=
+// handleTotp: POST /totp/<name>, code from JSON body {code} or ?code=. A phone
+// that cannot pick the code out of an SMS sends the whole message as {text}.
 func (a *Actions) handleTotp(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -307,7 +308,14 @@ func (a *Actions) handleTotp(w http.ResponseWriter, r *http.Request) {
 	name = strings.Trim(name, "/")
 	code := r.URL.Query().Get("code")
 	if code == "" {
-		code = decodeBody(r)["code"]
+		body := decodeBody(r)
+		code = body["code"]
+		if text := strings.TrimSpace(body["text"]); code == "" && text != "" {
+			if code = codeIn(text); code == "" {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "no code, or more than one, in the text"})
+				return
+			}
+		}
 	}
 	a.deliverCode(w, r, name, code)
 }
