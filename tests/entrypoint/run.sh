@@ -731,6 +731,21 @@ run_ep
 rc 1
 out_has "ERROR: the server certificate does not match the pinned vpn.servercert (pinned pin-sha256:PINNED=, server presented pin-sha256:PRESENTEDPIN+/=)"
 
+begin "openconnect: session cookies and tokens it prints are masked in the log and in OC_LOG"
+cfg_oc; E FAKE_OC_MODE=gpcookie VPN_PROTOCOL=gp
+start_ep; await_ready; stop_tunnel 0; finish_ep
+rc 0
+for v in FAKEUSERAUTHCOOKIE FAKEPRELOGONCOOKIE FAKESESSIONTOKEN FAKEWEBVPN; do
+    check "stdout lacks the value $v" not grep -qF -- "$v" "$SB/out"
+    check "stderr lacks the value $v" not grep -qF -- "$v" "$SB/err"
+    check "OC_LOG lacks the value $v" not grep -qF -- "$v" "$SB/run/openconnect.log"
+done
+out_has "GlobalProtect login returned portal-userauthcookie=<redacted>"
+out_has "GlobalProtect login returned authentication-source=Local_Auth"
+out_has "GlobalProtect login returned usually-equals-4=4"
+check "stderr keeps the line, value masked" grep -qF -- "Got session token=<redacted>&user=username1" "$SB/err"
+file_has "$SB/run/openconnect.log" "GlobalProtect login returned portal-prelogonuserauthcookie=<redacted>"
+
 # --- trust on first use
 begin "tofu: first start probes, stores the pin (mode 600) and enforces it"
 cfg_oc; E SERVERCERT_TOFU=true FAKE_OC_PIN=pin-sha256:LEARNED=
