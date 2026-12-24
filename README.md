@@ -12,19 +12,19 @@ relays as small YAML files, bring them up with one command (each in its own
 isolated container), and reach everything through stable `localhost` ports — with
 an optional live web panel that maps your tunnels and even discovers your LAN.
 
-![t-forward web panel — live topology map, per-tunnel throughput, subnet & jump-chain nodes, and inspectable published ports](docs/panel.svg)
+![t-forward web panel, Map view: this machine, its tunnels with live traffic, and behind each one the networks with their hosts and ports](docs/map-view.png)
 
-<sub>The web panel's tunnel map (all data shown is synthetic).</sub>
+<sub>The web panel's **Map** (all data shown is synthetic). Click a port to copy a ready-made connection string.</sub>
 
-Beyond the **Map**, the panel has two more views:
+The panel has two more views:
 
-![t-forward Tree view — collapsible tunnel → subnet → host → forward hierarchy with a per-tunnel detail pane and inspectable published ports](docs/tree-view.png)
+![t-forward Tree view: tunnels, networks, hosts and ports as an outline with aligned columns, and a detail pane](docs/tree-view.png)
 
-<sub>**Tree** view — every tunnel expands to its subnets, hosts, and forwards; the side pane inspects the selected tunnel's published ports (all data synthetic).</sub>
+<sub>**Tree**: the same data as an outline, with the far side and the local port in columns (all data synthetic).</sub>
 
-![t-forward LAN view — nmap discovery graph fanning out from each local interface to reachable devices, with per-device open ports](docs/lan-view.png)
+![t-forward LAN view: an address map per network interface and the list of discovered devices with their open ports](docs/lan-view.png)
 
-<sub>**LAN** view — optional `nmap` discovery: each local interface fans out to the devices it can reach, with their open ports; click a device to forward one (all data synthetic).</sub>
+<sub>**LAN**: optional `nmap` discovery, with an address map per interface and every device's open ports; click a port to forward it (all data synthetic).</sub>
 
 
 One tool, three tunnel types:
@@ -78,7 +78,7 @@ Access goes through **published port forwards** and an optional per-tunnel
 | Where | Dependency |
 |---|---|
 | Host | `bash` ≥ 3.2, `docker` (Docker Desktop / OrbStack / Linux dockerd), `yq` ([mikefarah](https://github.com/mikefarah/yq) v4 — reads the YAML configs) |
-| Web panel (optional) | `go` ≥ 1.21 to build the daemon; `nmap` only for the LAN-discovery canvas |
+| Web panel (optional) | `go` ≥ 1.21 to build the daemon; `nmap` only for the LAN view |
 | Container image (built for you) | Alpine + `openconnect` + `strongswan` + `openssh-client` + `socat` + `microsocks` + `nftables` |
 | Docker host kernel (`vpn` tunnels only) | nftables (`nf_tables`) with connection tracking, usable from a container with `NET_ADMIN`; for `protocol: ipsec` also the nftables IPsec match (`meta ipsec`). A `vpn` container that cannot load its filter stops with an error instead of running unfiltered; `ssh` and `local` tunnels need none of this. |
 
@@ -316,29 +316,36 @@ VPN, SSH, and local tunnels can be started and stopped from their tunnel or
 host detail panels, including SSH tunnels nested under a jump host. Host actions
 control the whole tunnel; **Tunnel details** opens its status and connection view.
 
-The panel has **two canvases**, switched from the top bar:
+The panel has three views on one screen. They share the search box (`/` focuses
+it), which finds tunnels, hosts, IPs, ports, tags and devices, and the detail
+pane on the right (a drawer on small screens).
 
-**Tunnels** — a live topology map, `YOU → container → target hosts`, with:
-- real packet-flow particles driven by per-tunnel throughput (`docker stats`),
-  and a rolling TX/RX chart;
-- **pan & zoom** (drag empty space or scroll to zoom toward the cursor; `−/%/fit`
-  controls) and **draggable boxes** to hand-arrange the map — the arrangement is
-  saved **server-side**, so it looks the same on every machine; a **lock** guards
-  against accidental moves and a **reset** restores the auto layout;
-- **per-port reachability dots** (green reachable / red blocked / grey unknown)
-  next to every forward — so a host the gateway lets you reach on one port but
-  firewalls on another reads at a glance;
-- a filterable, level-tagged **network-event console** (connections, tunnel,
-  auth, errors);
-- click any node to inspect it — copy ready-made connection strings
-  (`ssh -p … user@host`, `psql …`, `redis-cli …`), open http/vnc/rdp URIs,
-  edit names/tags/notes inline (written safely back to the YAML);
-- **virtual subnet nodes** for the network each host sits behind, **jump-chain
-  nodes** for multi-hop ssh, and **cross-tunnel jumps**: an ssh tunnel that rides
-  another tunnel's forward folds into it as one continuous `host → subnet →
-  jumped host` chain, to any depth;
-- a 🔑 marker on TOTP tunnels; up / down / retry / TOTP-code actions, tag &
-  online/offline filters.
+**Map**: this machine, its tunnels, and behind each tunnel the networks with
+their hosts and ports.
+- every port is a button: a click copies the ready-made connection string
+  (`ssh -p … user@host`, `psql …`, `redis-cli …`), the arrow next to it opens
+  http/vnc/rdp addresses;
+- moving dots and a sparkline per tunnel show the real throughput
+  (`docker stats`); a port or host that does not answer turns red;
+- a tunnel that waits for a verification code asks for it on its own card, a
+  failed one offers a retry;
+- idle tunnels and single-port relays are collected in compact groups;
+- an ssh tunnel that rides another tunnel's forward is drawn inside that
+  network, under the host it jumps from; a multi-hop ssh route is spelled out
+  above its hosts;
+- scrolling scrolls, pinch or `ctrl`+wheel zooms, dragging pans. **Arrange**
+  lets you move the boxes by hand; the result is saved **server-side** and looks
+  the same on every machine, **Reset layout** drops it. (A layout made with
+  0.9.4 or older is not applied to the new map, but stays in the file.)
+
+**Tree**: the same tunnels as an outline with columns for the far side and the
+local port. A search opens what it finds and hides the rest. Keyboard: arrow
+keys move and fold, `Enter` selects, `c` copies.
+
+Both show the tunnels by state (connected, needs attention, idle), type and tag.
+Names, notes and tags can be edited in the detail pane and are written safely
+back to the YAML. The **Events** bar at the bottom opens into a filterable
+console (connections, tunnels, auth, errors).
 
 **LAN** — network discovery. Point [`scan.yaml`](examples/scan.example.yaml) at
 one or more interfaces and the daemon uses `nmap` to map reachable devices and
@@ -350,7 +357,8 @@ Redis via `redis-cli`). Features:
   `--interactive` run arbitrary commands), so anyone who controls the daemon's
   user gets root. Only grant it on a dedicated, single-purpose host; the
   default connect-scan needs nothing;
-- text + port filters; scan events in the console;
+- an address map per interface, port and forward filters, sorting; scan events in
+  the console;
 - per-device **name/tags**, keyed by a stable identity (MAC when known, else IP),
   persisted and re-applied on every scan;
 - one-click **forward** of any discovered open port to localhost (spins up an

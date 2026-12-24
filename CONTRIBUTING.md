@@ -24,9 +24,9 @@ guide gets you from a clone to a green PR.
 | `entrypoint.sh` | runs inside the tunnel container (openconnect / ssh / socat) |
 | `Dockerfile` | builds the Alpine tunnel image |
 | `web/` | the optional web daemon — Go, standard library only (no deps) |
-| `web/panel/index.html` | the panel UI (vanilla JS + canvas), embedded into the daemon |
+| `web/panel/index.html` | the panel UI (vanilla JS, DOM + SVG), embedded into the daemon |
 | `examples/` | fully-commented config templates |
-| `docs/` | config reference and the panel screenshot |
+| `docs/` | config reference and the panel screenshots |
 
 ## Building & running locally
 
