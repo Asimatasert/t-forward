@@ -62,7 +62,7 @@ var codeBackoff = 3 * time.Second
 
 var (
 	botNameRe = regexp.MustCompile(`^[A-Za-z0-9_]{3,64}$`)
-	codeSplit = regexp.MustCompile(`^([0-9]{3,4})[ -]([0-9]{3,4})$`) // "123 456"
+	codeSplit = regexp.MustCompile(`^([0-9]{3})[ -]([0-9]{3})$`) // "123 456"
 )
 
 // ---------------------------------------------------------------- Bot API
@@ -496,13 +496,15 @@ func (b *codeBot) read(m *tgMessage, text string) (tun, code, problem string) {
 
 	// "office 123456". A pasted message can mention a tunnel by accident, so a
 	// name decides between several only when nothing but the code is left.
-	names, rest := b.mentioned(text)
+	names, rest, glued := b.mentioned(text)
 	for _, n := range names {
 		if !slices.Contains(open, n) {
 			return "", "", "That mentions " + n + ", which is not waiting for a code. If the code is for another tunnel, send only the code."
 		}
 	}
-	code = codeIn(rest)
+	if code = codeIn(rest); glued || !strings.Contains(text, code) && strings.Trim(code, "0123456789") != "" {
+		code = "" // the second: a letter of it was changed by plainLetters
+	}
 	switch {
 	case len(names) == 1 && tun != "" && tun != names[0]:
 		return "", "", "You answered the question about " + tun + " but wrote " + names[0] + ". Which one is it for?"
@@ -517,16 +519,19 @@ func (b *codeBot) read(m *tgMessage, text string) (tun, code, problem string) {
 		return "", "", "Several tunnels wait for a code: " + strings.Join(open, ", ") + ". Reply to the question of the right one, or write: " + open[0] + " 123456"
 	}
 	if code == "" {
-		return "", "", "I could not tell which part of that is the code. Send only the code."
+		return "", "", "I could not tell which part of that is the code. Send only the code, without spaces."
+	}
+	if w := strayWord(rest, code); w != "" && len(names) == 0 {
+		return "", "", "I know no tunnel called " + w + ". If the code is for " + tun + ", send only the code."
 	}
 	b.waits[tun].busy = true
 	return tun, code, ""
 }
 
 // mentioned returns the tunnels named in text, and text without those names.
-// Callers hold b.mu. A name glued to digits ("office123456") could be a code as
-// well, so that word is taken out and nothing is left to try.
-func (b *codeBot) mentioned(text string) (names []string, rest string) {
+// glued reports a name that runs into digits ("office123456"), which could be a
+// name and a code or a code alone. Callers hold b.mu.
+func (b *codeBot) mentioned(text string) (names []string, rest string, glued bool) {
 	known := map[string]bool{}
 	for t := range b.waits {
 		known[t] = true
@@ -545,7 +550,7 @@ func (b *codeBot) mentioned(text string) (names []string, rest string) {
 	sort.Slice(all, func(i, j int) bool {
 		return len(all[i]) > len(all[j]) || len(all[i]) == len(all[j]) && all[i] < all[j]
 	})
-	rest = text
+	rest = plainLetters(text)
 	for _, n := range all {
 		q := regexp.QuoteMeta(n)
 		// Go has no lookaround: the characters around the name are put back
@@ -556,21 +561,61 @@ func (b *codeBot) mentioned(text string) (names []string, rest string) {
 		for re.MatchString(rest) {
 			rest = re.ReplaceAllString(rest, "$1 $2")
 		}
-		if strings.Trim(n, "0123456789") == "" {
-			continue // a tunnel called "10" says nothing about the code 102938
-		}
-		glued := regexp.MustCompile(`(?i)(^|[^\pL\pN])(?:` + q + `[0-9]+|[0-9]+` + q + `)($|[^\pL\pN])`)
-		for glued.MatchString(rest) {
-			rest = glued.ReplaceAllString(rest, "$1 $2")
+		// a tunnel called "10" says nothing about the code 102938
+		if strings.Trim(n, "0123456789") != "" {
+			glued = glued || regexp.MustCompile(`(?i)(^|[^\pL\pN])(`+q+`[0-9]+|[0-9]+`+q+`)($|[^\pL\pN])`).MatchString(rest)
 		}
 	}
-	return names, strings.TrimSpace(rest)
+	return names, strings.TrimSpace(rest), glued
+}
+
+// plainLetters writes accented letters without the accent. Tunnel names are
+// plain ASCII, but people write "İstanbul" for the tunnel istanbul.
+func plainLetters(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		if i := strings.IndexRune(accented, r); i >= 0 {
+			return rune(unaccented[utf8.RuneCountInString(accented[:i])])
+		}
+		return r
+	}, s)
+}
+
+const (
+	accented   = "çÇğĞıİöÖşŞüÜáàâäãåÁÀÂÄÃÅéèêëÉÈÊËíìîïÍÌÎÏóòôõÓÒÔÕúùûÚÙÛñÑ"
+	unaccented = "cCgGiIoOsSuUaaaaaaAAAAAAeeeeEEEEiiiiIIIIooooOOOOuuuUUUnN"
+)
+
+// strayWord returns the word next to a code when the message is nothing but
+// these two and the word is not one for a code. It is probably the name of a
+// tunnel with a typing error, so the code must not go to another one.
+func strayWord(text, code string) string {
+	word := ""
+	for _, w := range strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if strings.Contains(code, w) {
+			continue
+		}
+		if word != "" {
+			return ""
+		}
+		word = w
+	}
+	if codeWordRe.MatchString(word) {
+		return ""
+	}
+	return word
 }
 
 var (
-	wordRe = regexp.MustCompile(`[\pL\pN]+`)
-	// "24.12.2026", "24/12/2026", "2026-12-24"
-	dateRe = regexp.MustCompile(`\b(?:[0-3]?[0-9][./-][01]?[0-9][./-]20[0-9]{2}|20[0-9]{2}-[01][0-9]-[0-3][0-9])\b`)
+	codeWordRe = regexp.MustCompile(`(?i)^(code|otp|pin|sms|token|tan|passcode|password|kod|kodu|kodunuz|sifre|sifresi|sifreniz|parola|parolaniz)$`)
+	wordRe     = regexp.MustCompile(`[\pL\pN]+`)
+	// What is certainly no code: dates, times, Turkish 444 numbers, "30min"
+	noCodeRe = regexp.MustCompile(`(?i)\b(?:[0-3]?[0-9][./-][01]?[0-9][./-]20[0-9]{2}|20[0-9]{2}-[01][0-9]-[0-3][0-9]|` +
+		`[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?|444[ -][0-9]{1,2}[ -][0-9]{2,3}|[0-9]{1,3}(?:mins?|secs?|dk|sn))\b`)
+	// the mark of the operator at the end of Turkish messages
+	operatorRe = regexp.MustCompile(`^B[0-9]{3}$`)
 )
 
 // isOnlyCode reports whether text holds a code and nothing else.
@@ -579,60 +624,63 @@ func isOnlyCode(text string) bool {
 	return codeSplit.MatchString(text) || codeRe.MatchString(text)
 }
 
-// codeIn returns the verification code in text: the text itself when it is one
-// word with a digit in it, or else the only thing in it that looks like a code.
-// That is a number of 4 to 8 digits, also written as "123 456" or "123-456".
-// "" when there is none or when anything else could be the code too, because a
-// wrong attempt can lock an account.
+// codeIn returns the verification code in text. That is the text itself when it
+// is a code and nothing else, "123 456" included, or else the only number with
+// 4 to 8 digits. It never guesses, because a wrong attempt can lock an account:
+// when anything else in the text could be the code too, it returns "". Numbers
+// in groups are such a case. "482 120 sec" and "4821 1500 TL" look just like a
+// code that is written in two parts.
 func codeIn(text string) string {
 	text = strings.Trim(text, " \t\r\n:;,.-/")
+	if p := codeSplit.FindStringSubmatch(text); p != nil {
+		return p[1] + p[2]
+	}
 	if codeRe.MatchString(text) && len(text) <= codeMaxLen && strings.ContainsAny(text, "0123456789") {
 		return text
 	}
-	text = dateRe.ReplaceAllString(text, " / ")
-	found := map[string]bool{} // what looks like a code -> can be used
-	add := func(s string, usable bool) { found[s] = found[s] || usable }
+	text = noCodeRe.ReplaceAllString(text, " / ")
+	code, unsure := "", false
 	words := wordRe.FindAllStringIndex(text, -1)
-	digits := func(i int) bool { return strings.Trim(text[words[i][0]:words[i][1]], "0123456789") == "" }
+	word := func(i int) string { return text[words[i][0]:words[i][1]] }
+	isNumber := func(i int) bool { return strings.Trim(word(i), "0123456789") == "" }
 	for i := 0; i < len(words); i++ {
-		w := text[words[i][0]:words[i][1]]
-		if !digits(i) {
-			// "AB3K9Q" may be the real code. Shorter ones are mostly the
-			// sender's own marks, like "B002" at the end of Turkish messages.
-			if strings.ContainsFunc(w, unicode.IsDigit) && utf8.RuneCountInString(w) >= 5 {
-				add(w, false)
-			}
+		if w := word(i); !isNumber(i) {
+			// "AB3K9Q" may be the code
+			unsure = unsure || strings.ContainsFunc(w, unicode.IsDigit) && utf8.RuneCountInString(w) >= 4 && !operatorRe.MatchString(w)
 			continue
 		}
-		// digit groups with one space or hyphen between them
-		j, joined, short := i, w, len(w) <= 4
-		for j+1 < len(words) && digits(j+1) && (text[words[j][1]:words[j+1][0]] == " " || text[words[j][1]:words[j+1][0]] == "-") {
-			j++
-			g := text[words[j][0]:words[j][1]]
-			joined, short = joined+g, short && len(g) <= 4
+		// numbers with one space or hyphen between them
+		first := i
+		for i+1 < len(words) && isNumber(i+1) && strings.Contains(" -", text[words[i][1]:words[i+1][0]]) {
+			i++
 		}
-		if j > i && short {
-			if len(joined) >= 4 && len(joined) <= 8 {
-				add(joined, codeSplit.MatchString(text[words[i][0]:words[j][1]]) && len(joined) == 2*len(w))
+		for k := first; k <= i; k++ {
+			// two or more short ones in a row may be a code in groups
+			from, all := k, ""
+			for k <= i && len(word(k)) <= 4 {
+				all += word(k)
+				k++
 			}
-		} else {
-			for k := i; k <= j; k++ {
-				if g := text[words[k][0]:words[k][1]]; len(g) >= 4 && len(g) <= 8 {
-					add(g, true)
-				}
+			if k-from >= 2 {
+				phone := from == first && k > i && (all[0] == '0' && len(all) == 11 ||
+					len(all) >= 10 && len(all) <= 12 && strings.HasSuffix(text[:words[first][0]], "+"))
+				unsure = unsure || len(all) >= 4 && !phone
+			} else if k > from {
+				k = from // a single one is treated like the long ones
+			}
+			if k > i {
+				break
+			}
+			if n := word(k); len(n) >= 4 && len(n) <= 8 && n != code {
+				unsure = unsure || code != ""
+				code = n
 			}
 		}
-		i = j
 	}
-	if len(found) != 1 {
+	if unsure {
 		return ""
 	}
-	for s, usable := range found {
-		if usable {
-			return s
-		}
-	}
-	return ""
+	return code
 }
 
 // deliver hands the code over. It takes up to 20 seconds, because the CLI

@@ -373,25 +373,36 @@ func TestCodesRead(t *testing.T) {
 		{"the same on two lines", one, msg(20, 0, "depot\n123456"), "", "", "mentions depot"},
 		{"the same at the end", one, msg(20, 0, "123456 depot"), "", "", "mentions depot"},
 		{"the same as an answer", one, msg(20, 10, "123456 depot"), "", "", "mentions depot"},
-		{"glued to the code", one, msg(20, 0, "depot123456"), "", "", "Send only the code."},
-		{"glued twice", one, msg(20, 0, "depot12 depot3456"), "", "", "Send only the code."},
+		{"glued to the code", one, msg(20, 0, "depot123456"), "", "", "Send only the code, without spaces."},
+		{"glued twice", one, msg(20, 0, "depot12 depot3456"), "", "", "Send only the code, without spaces."},
 		{"only the name of a tunnel with a digit", two, msg(20, 10, "office-2"), "", "", "Which one is it for?"},
 		{"name at the end", two, msg(20, 0, "123456 office-2"), "office-2", "123456", ""},
 		{"name with a hyphen", one, msg(20, 0, "office-123456"), "office", "123456", ""},
 		{"message mentions the only one", one, msg(20, 0, "Your Office code is 123456."), "office", "123456", ""},
 		{"message mentions one of several", two, msg(20, 0, "Your Office code is 123456."), "", "", "Several tunnels wait"},
 		{"names two", two, msg(20, 0, "office office-2 123456"), "", "", "Several tunnels wait"},
-		{"part of a word is no name", one, msg(20, 0, "depots 123456"), "office", "123456", ""},
-		{"no code", one, msg(20, 0, "hello"), "", "", "Send only the code."},
-		{"command", one, msg(20, 0, "/up office"), "", "", "Send only the code."},
+		{"part of a word is no name", one, msg(20, 0, "the depots code 123456"), "office", "123456", ""},
+		{"typing error in a name", one, msg(20, 0, "depto 123456"), "", "", "I know no tunnel called depto."},
+		{"the same as an answer", one, msg(20, 10, "123456 depto"), "", "", "I know no tunnel called depto."},
+		{"a word for the code", one, msg(20, 0, "Kod: 123456"), "office", "123456", ""},
+		{"accents", one, msg(20, 0, "DÉPOT 123456"), "", "", "mentions depot"},
+		{"Turkish capital", one, msg(20, 0, "İstanbul 123456"), "", "", "mentions istanbul"},
+		{"the same, decomposed", one, msg(20, 0, "I\u0307stanbul 123456"), "", "", "mentions istanbul"},
+		{"Turkish capital in a message", one, msg(20, 0, "İSTANBUL VPN kodunuz 123456"), "", "", "mentions istanbul"},
+		{"code with a changed letter", one, msg(20, 0, "abı123"), "", "", "Send only the code, without spaces."},
+		{"glued, with another number", one, msg(20, 0, "depot123456 ref 9921"), "", "", "Send only the code, without spaces."},
+		{"no code", one, msg(20, 0, "hello"), "", "", "Send only the code, without spaces."},
+		{"command", one, msg(20, 0, "/up office"), "", "", "Send only the code, without spaces."},
 	} {
 		e := newActEnv(t)
 		b := e.a.codes
 		if err := os.MkdirAll(e.d.confDir, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(confPath(e.d.confDir, "depot"), nil, 0o600); err != nil {
-			t.Fatal(err)
+		for _, n := range []string{"depot", "istanbul"} {
+			if err := os.WriteFile(confPath(e.d.confDir, n), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
 		}
 		for tun, id := range c.asked {
 			b.waits[tun] = &codeWait{asked: map[int64]*codeAsk{501: {msg: id}}}
@@ -467,15 +478,45 @@ func TestCodesWaitReplacedWhileAsking(t *testing.T) {
 	}
 }
 
+// Every way to write a code next to everything else that is found in such
+// messages: codeIn finds the right code or none, never a wrong one.
+func TestCodeInNeverWrong(t *testing.T) {
+	codes := []string{"482913", "4829", "48291357", "482 913", "482-913", "4829 1357", "4829-1357", "48 29 13", "48-29-13", "AB3K9Q", "A1B2", "a1b2c3d4"}
+	noise := []string{"", "2026", "(c) 2026", "ref 9921", "Ref: 77120", "#1024", "1500 TL", "1.500,00 TL", "120 sec", "5 dakika", "5 dk", "30min", "10 minutes",
+		"24.12.2026", "24.12.26", "24/12/2026 16:30", "2026-12-24", "16:30:05", "0555 123 45 67", "+90 555 123 45 67", "05551234567", "444 0 333", "444 12 34",
+		"1234 ile biten kart", "**** 1234", "B002", "Mersis 0123456789012345", "10.0.0.1", "192.0.2.10:8443", "https://example.com/a1b2c3", "vpn2.example.com", "@example.com #9921",
+		"4821 5000 1200", "7 24", "24/7", "100-200 TL", "3 kez", "+1 202 555 0143", "1-2-3", "No 12/3456"}
+	found := 0
+	for _, c := range codes {
+		plain := strings.NewReplacer(" ", "", "-", "").Replace(c)
+		for _, n := range noise {
+			for _, form := range []string{"%s %s", "Your code is %s. %s", "Kodunuz %s, %s", "%[2]s %[1]s", "%[2]s. Code: %[1]s", "%[2]s kodunuz %[1]s B001", "%s\n%s", "Code %s (%s)", "%[2]s-%[1]s", "%s - %s"} {
+				text := fmt.Sprintf(form, c, n)
+				switch got := codeIn(text); got {
+				case plain:
+					found++
+				case "":
+				default:
+					t.Errorf("codeIn(%q) = %q, the code is %q", text, got, plain)
+				}
+			}
+		}
+	}
+	t.Logf("%d of %d found", found, len(codes)*len(noise)*10)
+}
+
 func TestCodeIn(t *testing.T) {
 	for in, want := range map[string]string{
-		"123456": "123456", "0042": "0042", "a1B2c3": "a1B2c3", "123 456": "123456", "1234-5678": "12345678",
+		"123456": "123456", "0042": "0042", "a1B2c3": "a1B2c3", "123 456": "123456", "1234-5678": "",
 		"G-482913 is your code": "482913", "Code: 482913\nCode: 482913": "482913", "Kodunuz: 482913.": "482913",
 		"": "", "hello": "", "123": "", "12 34": "", "123 4567": "", "1234 567": "", "code 1234 or 5678": "",
-		"Your code is 123 456.": "123456", "code 123-456, again 123456": "123456", "Your code is 123 456. (c) 2026": "",
+		"Your code is 123 456.": "", "123-456.": "123456", "1234 5678": "", "Ref: 77120 482 913": "", "Your code is 123 456. (c) 2026": "",
 		"123-456, ref 9921": "", "AB3K9Q Ref 4821": "", "code 12 34 56, ref 9921": "", "12-34-56 ref 9921": "",
 		"Kodunuz 482913 5 dakika gecerlidir. B002": "482913", "24.12.2026 16:30 icin sifreniz: 482913 B002": "482913",
 		"2026-12-24 code 482913": "482913", "Code 482913, call 0555 123 45 67": "482913", "482913 or 05551234567": "482913",
+		"Kodunuz 4821 1500 TL": "", "Your code is 4821 2026": "", "4821 1234 ile biten": "", "code 482 120 sec": "",
+		"482913 kodunuz. Bilgi: 444 0 333": "482913", "482913 24.12.26 16:30": "482913", "482913, valid 30min": "482913",
+		"A1B2 ref 4821": "", "4821 5000 1200 ref 9921": "", "482913 +90 555 123 45 67": "482913", "482913 500 TL": "482913",
 		"your code: 482913\n@example.com #482913": "482913", "code 482913 https://example.com/a1b2c3": "",
 		"482913 is valid until 2026": "", "call 05551234567": "", "ab123456": "ab123456", "use ab123456 now": "",
 		"123456; rm -rf /": "123456", "-123456": "123456", "１２３４５６": "", strings.Repeat("1", 33): "",
