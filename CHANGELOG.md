@@ -3,14 +3,24 @@
 Notable changes to t-forward. Notes for 0.9.3 and earlier are on the
 [releases page](https://github.com/Asimatasert/t-forward/releases).
 
-## Unreleased
+## 0.11.0 - 2026-12-24
 
 ### Added
 
 - Panel: a Telegram bot can ask you for the verification code of a waiting tunnel
   and pass your answer on. Off until you connect yourself with a one-time link.
+  When the tunnel or the code is not certain it asks back and tries nothing.
+  (#91, #93, #94)
 - `POST /totp/<name>` takes the whole SMS as `{"text": "…"}` and finds the code in
-  it, so a phone automation needs a single step.
+  it, so a phone automation needs a single step. A text in which something else
+  could be the code too is refused. (#91, #93, #94)
+
+### Security
+
+- Image: session cookies and tokens that openconnect prints during the login, for
+  example `portal-userauthcookie` of GlobalProtect, are masked in the container
+  log. A tunnel gets this with the new image and a fresh `up`; lines already in
+  the log of a running container stay there. (#89, #90, #92)
 
 ## 0.10.0 - 2026-12-24
 
