@@ -28,6 +28,7 @@ type fakeBotAPI struct {
 	lastID  int64          // message ids
 	lastUp  int64          // update ids
 	fail    map[string]int // method or "sendMessage:<chat>" -> HTTP status
+	hold    chan struct{}  // sendMessage waits until it is closed
 }
 
 type cbSent struct {
@@ -86,6 +87,12 @@ func (f *fakeBotAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "getMe":
 		answer(map[string]any{"id": 111, "is_bot": true, "username": "example_codes_bot"})
 	case "sendMessage":
+		f.mu.Lock()
+		hold := f.hold
+		f.mu.Unlock()
+		if hold != nil {
+			<-hold
+		}
 		f.mu.Lock()
 		f.lastID++
 		in.cbSent.ID = f.lastID
@@ -359,7 +366,22 @@ func TestCodesRead(t *testing.T) {
 		{"reply to an old question", one, msg(20, 3, "123456"), "", "", "That question is over."},
 		{"written before the question", one, msg(9, 0, "123456"), "", "", "No tunnel is waiting"},
 		{"nothing waits", nil, msg(20, 0, "123456"), "", "", "No tunnel is waiting"},
-		{"names a tunnel that does not wait", one, msg(20, 0, "depot 123456"), "", "", "depot is not waiting"},
+		{"names a tunnel that does not wait", one, msg(20, 0, "depot 123456"), "", "", "mentions depot"},
+		{"the same with a colon", one, msg(20, 0, "Depot:123456"), "", "", "mentions depot"},
+		{"the same with a comma", one, msg(20, 0, "Depot, 123456"), "", "", "mentions depot"},
+		{"the same with a hyphen", one, msg(20, 0, "depot-123456"), "", "", "mentions depot"},
+		{"the same on two lines", one, msg(20, 0, "depot\n123456"), "", "", "mentions depot"},
+		{"the same at the end", one, msg(20, 0, "123456 depot"), "", "", "mentions depot"},
+		{"the same as an answer", one, msg(20, 10, "123456 depot"), "", "", "mentions depot"},
+		{"glued to the code", one, msg(20, 0, "depot123456"), "", "", "Send only the code."},
+		{"glued twice", one, msg(20, 0, "depot12 depot3456"), "", "", "Send only the code."},
+		{"only the name of a tunnel with a digit", two, msg(20, 10, "office-2"), "", "", "Which one is it for?"},
+		{"name at the end", two, msg(20, 0, "123456 office-2"), "office-2", "123456", ""},
+		{"name with a hyphen", one, msg(20, 0, "office-123456"), "office", "123456", ""},
+		{"message mentions the only one", one, msg(20, 0, "Your Office code is 123456."), "office", "123456", ""},
+		{"message mentions one of several", two, msg(20, 0, "Your Office code is 123456."), "", "", "Several tunnels wait"},
+		{"names two", two, msg(20, 0, "office office-2 123456"), "", "", "Several tunnels wait"},
+		{"part of a word is no name", one, msg(20, 0, "depots 123456"), "office", "123456", ""},
 		{"no code", one, msg(20, 0, "hello"), "", "", "Send only the code."},
 		{"command", one, msg(20, 0, "/up office"), "", "", "Send only the code."},
 	} {
@@ -387,11 +409,74 @@ func TestCodesRead(t *testing.T) {
 	}
 }
 
+// Two tunnels wait and the code for one is on its way: a second message without
+// a hint may be a correction, so it must not go to the other tunnel.
+func TestCodesReadWhileAnotherIsBusy(t *testing.T) {
+	b := newActEnv(t).a.codes
+	b.waits["home"] = &codeWait{asked: map[int64]*codeAsk{501: {msg: 10}}}
+	b.waits["office"] = &codeWait{asked: map[int64]*codeAsk{501: {msg: 12}}, busy: true}
+	m := func(id int64) *tgMessage { return &tgMessage{ID: id, From: &tgUser{ID: 501}} }
+	if tun, _, p := b.read(m(20), "123456"); tun != "" || !strings.Contains(p, "still passing a code to office") {
+		t.Errorf("no hint: %q %q", tun, p)
+	}
+	if tun, _, p := b.read(m(21), "office 123456"); tun != "" || !strings.Contains(p, "mentions office") {
+		t.Errorf("names the busy one: %q %q", tun, p)
+	}
+	if tun, code, p := b.read(m(22), "home 123456"); tun != "home" || code != "123456" {
+		t.Errorf("names the free one: %q %q %q", tun, code, p)
+	}
+	if tun, _, p := b.read(m(23), "123456"); tun != "" || !strings.Contains(p, "has a code already") {
+		t.Errorf("both busy: %q %q", tun, p)
+	}
+}
+
+// The tunnel starts again while the question is still being sent. The new wait
+// needs a question of its own, and the bot must survive that.
+func TestCodesWaitReplacedWhileAsking(t *testing.T) {
+	e, f, log := cbEnv(t, cbAnna)
+	hold := make(chan struct{})
+	f.mu.Lock()
+	f.hold = hold
+	f.mu.Unlock()
+	e.a.codes.setWaiting([]string{"office"})
+	time.Sleep(50 * time.Millisecond) // the question is on its way
+	e.a.codes.setWaiting(nil)
+	e.a.codes.setWaiting([]string{"office"})
+	f.mu.Lock()
+	f.hold = nil
+	f.mu.Unlock()
+	close(hold)
+	first := f.waitSent(t, 501, "office is waiting")
+	alive := make(chan struct{})
+	go func() { e.a.codes.lastErr(); close(alive) }()
+	select {
+	case <-alive:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the bot is locked up")
+	}
+	cbWait(t, "second question", func() bool {
+		e.a.codes.setWaiting([]string{"office"})
+		return len(f.to(501)) == 2
+	}, func() any { return f.to(501) })
+	f.write(501, "Anna", "111111", first.ID)
+	f.waitSent(t, 501, "That question is over.")
+	f.write(501, "Anna", "222222", f.to(501)[1].ID)
+	f.waitSent(t, 501, "office is connected.")
+	if got := calls(t, log); !slices.Equal(got, []string{"code office 222222"}) {
+		t.Errorf("CLI calls %q", got)
+	}
+}
+
 func TestCodeIn(t *testing.T) {
 	for in, want := range map[string]string{
 		"123456": "123456", "0042": "0042", "a1B2c3": "a1B2c3", "123 456": "123456", "1234-5678": "12345678",
 		"G-482913 is your code": "482913", "Code: 482913\nCode: 482913": "482913", "Kodunuz: 482913.": "482913",
-		"": "", "hello": "", "123": "", "12 34": "", "123 4567": "4567", "code 1234 or 5678": "",
+		"": "", "hello": "", "123": "", "12 34": "", "123 4567": "", "1234 567": "", "code 1234 or 5678": "",
+		"Your code is 123 456.": "123456", "code 123-456, again 123456": "123456", "Your code is 123 456. (c) 2026": "",
+		"123-456, ref 9921": "", "AB3K9Q Ref 4821": "", "code 12 34 56, ref 9921": "", "12-34-56 ref 9921": "",
+		"Kodunuz 482913 5 dakika gecerlidir. B002": "482913", "24.12.2026 16:30 icin sifreniz: 482913 B002": "482913",
+		"2026-12-24 code 482913": "482913", "Code 482913, call 0555 123 45 67": "482913", "482913 or 05551234567": "482913",
+		"your code: 482913\n@example.com #482913": "482913", "code 482913 https://example.com/a1b2c3": "",
 		"482913 is valid until 2026": "", "call 05551234567": "", "ab123456": "ab123456", "use ab123456 now": "",
 		"123456; rm -rf /": "123456", "-123456": "123456", "１２３４５６": "", strings.Repeat("1", 33): "",
 	} {
