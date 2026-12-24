@@ -731,6 +731,19 @@ run_ep
 rc 1
 out_has "ERROR: the server certificate does not match the pinned vpn.servercert (pinned pin-sha256:PINNED=, server presented pin-sha256:PRESENTEDPIN+/=)"
 
+begin "openconnect: a re-asked password without a newline is reported at once"
+cfg_oc; E FAKE_OC_MODE=reprompt
+run_ep
+rc 1; out_has "ERROR: the VPN rejected the credentials (wrong password?)"
+check "the prompt reached OC_LOG as printed" grep -qx 'Password: ' "$SB/run/openconnect.log"
+
+begin "openconnect: a re-asked password without a newline is reported while waiting for the code"
+cfg_oc; E FAKE_OC_MODE=reprompt TOTP=true CODE_TIMEOUT=30
+run_ep
+rc 1; out_has "ERROR: the VPN rejected the credentials (wrong password?)"
+out_lacks "no verification code within"
+absent "$SB/auth/code"
+
 begin "openconnect: session cookies and tokens it prints are masked in the log and in OC_LOG"
 cfg_oc; E FAKE_OC_MODE=gpcookie VPN_PROTOCOL=gp
 start_ep; await_ready; stop_tunnel 0; finish_ep
