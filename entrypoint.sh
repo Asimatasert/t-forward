@@ -113,23 +113,24 @@ mask_secrets() {
 }
 
 # The filter itself: plain bash (an awk in a pipe may read ahead in blocks), and
-# it never holds output back. A complete line goes on with its newline. Text
-# that has no newline yet goes on as it is once nothing more arrived for 0.2 s:
+# it never holds output back. It waits without a limit for the first byte of a
+# line, then gives the rest of that line 0.2 s. openconnect writes a line in one
+# go, so the whole line is in the pipe before that time starts and comes out as
+# one line, masked. Text that has no newline after 0.2 s goes on as it is:
 # openconnect prints a re-asked "Password: " without one and waits on stdin, and
-# the wait loops below must see it at once (auth_rejected). openconnect writes a
-# line in one go, so only such a prompt stops in the middle of a line.
+# the wait loops below must see it at once (auth_rejected).
 redact_secrets() {
-    local line rc MASKED
-    while :; do
+    local c line rc MASKED
+    while IFS= read -r -N 1 c; do
+        if [ "$c" = $'\n' ]; then printf '\n'; continue; fi
         line=""
         IFS= read -r -t 0.2 line; rc=$?
+        mask_secrets "$c$line"
         if [ "$rc" -eq 0 ]; then
-            mask_secrets "$line"; printf '%s\n' "$MASKED"
-        elif [ "$rc" -gt 128 ]; then
-            [ -z "$line" ] || { mask_secrets "$line"; printf '%s' "$MASKED"; }
+            printf '%s\n' "$MASKED"
         else
-            [ -z "$line" ] || { mask_secrets "$line"; printf '%s' "$MASKED"; }
-            break
+            printf '%s' "$MASKED"
+            [ "$rc" -gt 128 ] || break
         fi
     done
 }
