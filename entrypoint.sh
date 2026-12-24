@@ -92,6 +92,28 @@ auth_rejected() {
     grep -qE "^Password:" "$OC_LOG"
 }
 
+# Mask session secrets in openconnect's output before it reaches the container
+# log (`docker logs`, the panel) or $OC_LOG. A GlobalProtect login, for one,
+# prints "GlobalProtect login returned portal-userauthcookie=<value>": a cookie
+# that can log in again without the password or the code while it is valid.
+# Every key=value whose key names a cookie, token, secret or password (or is
+# AnyConnect's session cookie, webvpn) keeps its key and loses its value.
+# Plain bash, one line at a time: an awk in a pipe may read ahead in blocks, and
+# the wait loops below must see "Login failed" / "Password:" as soon as it is
+# printed. The strings those loops grep for carry no such value.
+redact_secrets() {
+    local line out m re='[A-Za-z0-9_.-]*([Cc][Oo][Oo][Kk][Ii][Ee]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww]|[Ww][Ee][Bb][Vv][Pp][Nn])[A-Za-z0-9_.-]*=[^][:space:]&;,"]+'
+    while IFS= read -r line || [ -n "$line" ]; do
+        out=""
+        while [[ $line =~ $re ]]; do
+            m=${BASH_REMATCH[0]}
+            out+="${line%%"$m"*}${m%%=*}=<redacted>"
+            line=${line#*"$m"}
+        done
+        printf '%s\n' "$out$line"
+    done
+}
+
 # openconnect refused the gateway certificate (not CA-trusted, or it does not
 # match the pin). It then asks "accept?" on stdin, which is our password pipe,
 # so without this check the failure looks like a generic auth problem.
@@ -371,7 +393,8 @@ run_vpn() {
     # an authentication rejection (which otherwise looks exactly like "still
     # waiting": openconnect just re-prompts on stdin and blocks).
     : > "$OC_LOG"
-    "${cmd[@]}" <"$PIPE" > >(tee -a "$OC_LOG") 2> >(tee -a "$OC_LOG" >&2) &
+    # Both streams go through redact_secrets first (see there).
+    "${cmd[@]}" <"$PIPE" > >(redact_secrets | tee -a "$OC_LOG") 2> >(redact_secrets | tee -a "$OC_LOG" >&2) &
     local oc_pid=$!
 
     # keep a writer fd open so openconnect doesn't see EOF between auth fields
