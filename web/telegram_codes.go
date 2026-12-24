@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Verification codes by Telegram.
@@ -388,18 +389,17 @@ func (b *codeBot) ask() {
 		return
 	}
 	for _, u := range tg.CodeUsers {
-		for _, tun := range b.unasked(u.ID) {
+		for _, o := range b.unasked(u.ID) {
+			tun, q := o.tun, o.ask
 			id, err := b.say(tg.BotToken, u.ID, tun+" is waiting for a verification code.\nSend me the code, or paste the whole message it came in.", tun)
 			b.mu.Lock()
-			told := true
-			if w := b.waits[tun]; w != nil {
-				q := w.asked[u.ID]
-				told = q.told
-				if err == nil {
-					q.msg = id
-				} else {
-					q.next, q.told = time.Now().Add(codeAskAgain), true
-				}
+			// The wait may be over by now, or replaced by a new one that needs a
+			// question of its own. Then this only touches the old record.
+			told := q.told
+			if err == nil {
+				q.msg = id
+			} else {
+				q.next, q.told = time.Now().Add(codeAskAgain), true
 			}
 			b.mu.Unlock()
 			if err != nil && !told {
@@ -409,10 +409,15 @@ func (b *codeBot) ask() {
 	}
 }
 
-func (b *codeBot) unasked(user int64) []string {
+type openAsk struct {
+	tun string
+	ask *codeAsk
+}
+
+func (b *codeBot) unasked(user int64) []openAsk {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	var out []string
+	var out []openAsk
 	for t, w := range b.waits {
 		q := w.asked[user]
 		if q == nil {
@@ -420,10 +425,10 @@ func (b *codeBot) unasked(user int64) []string {
 			w.asked[user] = q
 		}
 		if !w.busy && q.msg == 0 && !time.Now().Before(q.next) {
-			out = append(out, t)
+			out = append(out, openAsk{t, q})
 		}
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i].tun < out[j].tun })
 	return out
 }
 
@@ -463,10 +468,14 @@ func (b *codeBot) handle(token string, m *tgMessage) {
 func (b *codeBot) read(m *tgMessage, text string) (tun, code, problem string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	var open []string // asked before this message was written
+	var open, busy []string // asked before this message was written
 	for t, w := range b.waits {
 		q := w.asked[m.From.ID]
-		if w.busy || q == nil || q.msg == 0 || q.msg >= m.ID {
+		if q == nil || q.msg == 0 || q.msg >= m.ID {
+			continue
+		}
+		if w.busy {
+			busy = append(busy, t)
 			continue
 		}
 		open = append(open, t)
@@ -475,71 +484,155 @@ func (b *codeBot) read(m *tgMessage, text string) (tun, code, problem string) {
 		}
 	}
 	sort.Strings(open)
-	if len(open) == 0 {
+	sort.Strings(busy)
+	switch {
+	case len(open) == 0 && len(busy) > 0:
+		return "", "", busy[0] + " has a code already. I tell you in a moment how it went."
+	case len(open) == 0:
 		return "", "", "No tunnel is waiting for a code from you right now."
+	case tun == "" && m.ReplyTo != nil:
+		return "", "", "That question is over. Reply to the newest one, or send the code without replying."
 	}
-	// "office 123456"
-	if first, rest, ok := strings.Cut(text, " "); ok {
-		first = strings.TrimSuffix(first, ":")
-		at := slices.IndexFunc(open, func(t string) bool { return strings.EqualFold(first, t) })
-		switch {
-		case at >= 0 && tun != "" && tun != open[at]:
-			return "", "", "You answered the question about " + tun + " but wrote " + open[at] + ". Which one is it for?"
-		case at >= 0:
-			tun, text = open[at], strings.TrimSpace(rest)
-		case b.isTunnel(first): // never give its code to another one
-			return "", "", first + " is not waiting for a code right now."
+
+	// "office 123456". A pasted message can mention a tunnel by accident, so a
+	// name decides between several only when nothing but the code is left.
+	names, rest := b.mentioned(text)
+	for _, n := range names {
+		if !slices.Contains(open, n) {
+			return "", "", "That mentions " + n + ", which is not waiting for a code. If the code is for another tunnel, send only the code."
 		}
 	}
+	code = codeIn(rest)
 	switch {
-	case tun != "":
-	case m.ReplyTo != nil:
-		return "", "", "That question is over. Reply to the newest one, or send the code without replying."
-	case len(open) > 1:
-		return "", "", "Several tunnels wait for a code: " + strings.Join(open, ", ") + ". Reply to the question of the right one, or write: " + open[0] + " 123456"
-	default:
+	case len(names) == 1 && tun != "" && tun != names[0]:
+		return "", "", "You answered the question about " + tun + " but wrote " + names[0] + ". Which one is it for?"
+	case tun != "" && len(names) < 2:
+	case len(names) == 1 && (len(open)+len(busy) == 1 || isOnlyCode(rest)):
+		tun = names[0]
+	case len(names) == 0 && len(open)+len(busy) == 1:
 		tun = open[0]
+	case len(open) == 1:
+		return "", "", "I am still passing a code to " + strings.Join(busy, ", ") + ". If this one is for " + open[0] + ", write: " + open[0] + " 123456"
+	default:
+		return "", "", "Several tunnels wait for a code: " + strings.Join(open, ", ") + ". Reply to the question of the right one, or write: " + open[0] + " 123456"
 	}
-	if code = codeIn(text); code == "" {
+	if code == "" {
 		return "", "", "I could not tell which part of that is the code. Send only the code."
 	}
 	b.waits[tun].busy = true
 	return tun, code, ""
 }
 
-// isTunnel reports whether name is a tunnel of this daemon. Callers hold b.mu.
-func (b *codeBot) isTunnel(name string) bool {
-	if b.waits[name] != nil {
-		return true
+// mentioned returns the tunnels named in text, and text without those names.
+// Callers hold b.mu. A name glued to digits ("office123456") could be a code as
+// well, so that word is taken out and nothing is left to try.
+func (b *codeBot) mentioned(text string) (names []string, rest string) {
+	known := map[string]bool{}
+	for t := range b.waits {
+		known[t] = true
 	}
-	if !validName(name) {
-		return false
+	files, _ := os.ReadDir(b.a.docker.confDir)
+	for _, f := range files {
+		if n, ok := strings.CutSuffix(f.Name(), ".yaml"); ok && validName(n) {
+			known[n] = true
+		}
 	}
-	_, err := os.Stat(confPath(b.a.docker.confDir, name))
-	return err == nil
+	all := make([]string, 0, len(known))
+	for n := range known {
+		all = append(all, n)
+	}
+	// longest first: "office-2" is not a mention of "office"
+	sort.Slice(all, func(i, j int) bool {
+		return len(all[i]) > len(all[j]) || len(all[i]) == len(all[j]) && all[i] < all[j]
+	})
+	rest = text
+	for _, n := range all {
+		q := regexp.QuoteMeta(n)
+		// Go has no lookaround: the characters around the name are put back
+		re := regexp.MustCompile(`(?i)(^|[^\pL\pN])` + q + `($|[^\pL\pN])`)
+		if re.MatchString(rest) {
+			names = append(names, n)
+		}
+		for re.MatchString(rest) {
+			rest = re.ReplaceAllString(rest, "$1 $2")
+		}
+		if strings.Trim(n, "0123456789") == "" {
+			continue // a tunnel called "10" says nothing about the code 102938
+		}
+		glued := regexp.MustCompile(`(?i)(^|[^\pL\pN])(?:` + q + `[0-9]+|[0-9]+` + q + `)($|[^\pL\pN])`)
+		for glued.MatchString(rest) {
+			rest = glued.ReplaceAllString(rest, "$1 $2")
+		}
+	}
+	return names, strings.TrimSpace(rest)
+}
+
+var (
+	wordRe = regexp.MustCompile(`[\pL\pN]+`)
+	// "24.12.2026", "24/12/2026", "2026-12-24"
+	dateRe = regexp.MustCompile(`\b(?:[0-3]?[0-9][./-][01]?[0-9][./-]20[0-9]{2}|20[0-9]{2}-[01][0-9]-[0-3][0-9])\b`)
+)
+
+// isOnlyCode reports whether text holds a code and nothing else.
+func isOnlyCode(text string) bool {
+	text = strings.Trim(text, " \t\r\n:;,.-/")
+	return codeSplit.MatchString(text) || codeRe.MatchString(text)
 }
 
 // codeIn returns the verification code in text: the text itself when it is one
-// word with a digit in it, or else the only group of 4 to 8 digits. "" when
-// there is none, or more than one candidate.
+// word with a digit in it, or else the only thing in it that looks like a code.
+// That is a number of 4 to 8 digits, also written as "123 456" or "123-456".
+// "" when there is none or when anything else could be the code too, because a
+// wrong attempt can lock an account.
 func codeIn(text string) string {
-	if p := codeSplit.FindStringSubmatch(text); p != nil && len(p[1]) == len(p[2]) {
-		return p[1] + p[2]
-	}
+	text = strings.Trim(text, " \t\r\n:;,.-/")
 	if codeRe.MatchString(text) && len(text) <= codeMaxLen && strings.ContainsAny(text, "0123456789") {
 		return text
 	}
-	code := ""
-	for _, f := range strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
-		if len(f) < 4 || len(f) > 8 || strings.Trim(f, "0123456789") != "" || f == code {
+	text = dateRe.ReplaceAllString(text, " / ")
+	found := map[string]bool{} // what looks like a code -> can be used
+	add := func(s string, usable bool) { found[s] = found[s] || usable }
+	words := wordRe.FindAllStringIndex(text, -1)
+	digits := func(i int) bool { return strings.Trim(text[words[i][0]:words[i][1]], "0123456789") == "" }
+	for i := 0; i < len(words); i++ {
+		w := text[words[i][0]:words[i][1]]
+		if !digits(i) {
+			// "AB3K9Q" may be the real code. Shorter ones are mostly the
+			// sender's own marks, like "B002" at the end of Turkish messages.
+			if strings.ContainsFunc(w, unicode.IsDigit) && utf8.RuneCountInString(w) >= 5 {
+				add(w, false)
+			}
 			continue
 		}
-		if code != "" {
-			return ""
+		// digit groups with one space or hyphen between them
+		j, joined, short := i, w, len(w) <= 4
+		for j+1 < len(words) && digits(j+1) && (text[words[j][1]:words[j+1][0]] == " " || text[words[j][1]:words[j+1][0]] == "-") {
+			j++
+			g := text[words[j][0]:words[j][1]]
+			joined, short = joined+g, short && len(g) <= 4
 		}
-		code = f
+		if j > i && short {
+			if len(joined) >= 4 && len(joined) <= 8 {
+				add(joined, codeSplit.MatchString(text[words[i][0]:words[j][1]]) && len(joined) == 2*len(w))
+			}
+		} else {
+			for k := i; k <= j; k++ {
+				if g := text[words[k][0]:words[k][1]]; len(g) >= 4 && len(g) <= 8 {
+					add(g, true)
+				}
+			}
+		}
+		i = j
 	}
-	return code
+	if len(found) != 1 {
+		return ""
+	}
+	for s, usable := range found {
+		if usable {
+			return s
+		}
+	}
+	return ""
 }
 
 // deliver hands the code over. It takes up to 20 seconds, because the CLI
