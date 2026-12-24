@@ -65,8 +65,12 @@ func TestTEscTunnelStateNotRawInAttribute(t *testing.T) {
 	if strings.Contains(src, "${t.state}") {
 		t.Error("raw ${t.state} interpolated into innerHTML; wrap it in esc()")
 	}
-	if !strings.Contains(src, `<span class="pill ${esc(t.state)} `) {
-		t.Error(`renderTunnel pill must use class="pill ${esc(t.state)} …"`)
+	if !strings.Contains(src, `<span class="dot ${esc(t.state)}">`) {
+		t.Error(`renderTunnel must use class="dot ${esc(t.state)}"`)
+	}
+	// the type is just as free: a conf or a container label can hold anything
+	if strings.Contains(src, "${typeName(t)}") {
+		t.Error("raw ${typeName(t)} interpolated into innerHTML; wrap it in esc()")
 	}
 }
 
@@ -76,32 +80,28 @@ func TestTEscPinnedInterpolations(t *testing.T) {
 	src := tEscPanel(t)
 	pinned := []string{
 		// events (SSE text)
-		"${esc(e.ts)}", "${esc(e.lvl)}", "${esc(e.lvl.toUpperCase())}", "${esc(e.tun)}", "${esc(e.msg)}",
-		// tag bar / LAN port chips
-		`"#" + esc(tag)`, `data-port="${esc(String(port))}">${esc(String(port))}`,
+		"${esc(e.ts)}", "${esc(e.lvl)}", "${esc(e.tun)}", "${esc(e.msg)}", "${esc(last.msg)}",
+		// view bar: tags, LAN interfaces and port chips
+		`"#" + esc(tag)`, `data-v="${esc(tag)}"`, `segBtn("laniface", esc(i.name), esc(lanIface), esc(i.name))`,
+		`data-port="${esc(String(port))}"`,
+		// port chips, shared by every view
+		`title="${esc(portTip(t, f, r))}"`, `title="Open ${esc(uri)}"`, "${hl(fwdLabel(f))}", "${hl(showLocal(f))}",
+		// map
+		"${hl(tunTitle(t))}", "${hl(tunSub(t))}", "tcard s-${esc(st)}", `data-host="${esc(h)}"`, "${hl(name || h)}",
+		`data-cidr="${esc(g.cidr)}"`, "${hl(g.cidr)}", "${hl(note)}", "you ${esc(t.tunIP)}", "<b>${hl(t.sshHost)}</b>",
+		"through ${esc(t.jump.tun)}", "${esc(c.proc || (c.ip === \"127.0.0.1\" ? \"localhost\" : c.ip))}",
 		// tree
-		`data-tun="${esc(t.id)}" data-host="${esc(h)}"`, `data-cidr="${esc(cidr)}"`,
-		"${esc(f.service)}", "${esc(f.note)}", "${esc(lp)}", "${esc(name)}",
-		`<span class="tr-name">${esc(t.id)}</span>`, "${esc(note)}${esc(ourIP)}",
-		"via ${esc(t.jump.tun)} @ ${esc(t.jump.host)}", `.map((x) => esc(x)).join(" → ")`,
-		`tr-dot ${esc(t.state)}`,
-		// LAN overview + device panel
-		`data-rescan="${esc(i.name)}"`, "${esc(i.cidr || \"\")}", "<h1>${esc(ip)}</h1>",
-		"${esc(dtitle)}", `${esc(dev.name || "(no name)")}`, "${esc(dev.ip)}", "${esc(dev.host)}",
-		"${esc(ifname)}", "${esc(dev.mac)}", "${esc(deviceKey(dev))}", "#${esc(x)}",
-		`data-fwd="${esc(String(p.port))}"`,
+		`data-fk="${esc(o.fk)}"`, `data-key="${esc(o.key)}"`, "through ${esc(t.jump.tun)} @ ${esc(t.jump.host)}",
+		`.map((x) => hl(x)).join(" → ")`, `hl(t.server || "")`, `${hl(f.service || "port " + portOf(f.remote))}`, "${hl(f.note)}",
+		// LAN list + device panel
+		`data-rescan="${esc(i.name)}"`, `${esc(i.cidr || "")}`, "<h1>${esc(ip)}</h1>", `data-fwd="${esc(String(p.port))}"`,
+		"${esc(dev.name || dev.host || dev.ip)}", "${esc(dev.ip)}", "esc(dev.host)", "esc(dev.mac)", "${esc(deviceKey(dev))}",
 		// tunnel panel
-		"<h1>${esc(t.id)} ", `${esc(String(t.type || "").toUpperCase())}`, `${esc(t.desc || "(no name)")}`,
-		"${esc(t.tunIP)}", "${esc(t.tunSubnet)}", "${esc(t.socks)}",
-		`title="${esc(connString(f))}"`, `title="open ${esc(uri)}"`,
-		"${esc(f.local)}", "${esc(f.remote)}", `${esc(c.ip === "127.0.0.1" ? "localhost" : c.ip)}`,
-		`${esc(c.proc || c.mac || "")} :${esc(String(c.port))}`,
-		`${esc(t.user ? t.user + "@" : "")}${esc(t.sshHost || "(no host)")}`,
-		"${esc(t.sshHost)}", "t-forward logs ${esc(t.id)}",
-		// host / subnet panels
-		"<h1>${esc(host)} ", `${esc(note || "(no name)")}`, "${esc(t.type)} · ${esc(t.state)}",
-		"${esc(hostSub)}", "<h1>${esc(cidr)} ", `${esc(note || "(no label)")}`,
-		`data-host="${esc(ip)}"`, "${esc(nm)}", `${esc(t.tunIP || "—")}`,
+		"<h1>${esc(tunTitle(t))}</h1>", "<span>${esc(typeName(t))}</span>", "esc(t.tunSubnet)", "esc(t.server)", "esc(t.proto)",
+		"${esc(t.socks)}", "t-forward logs ${esc(t.id)}", ":${esc(portOf(f.remote))}", "hl(f.remote)", `${esc(live ? f.local : "port " + showLocal(f))}`,
+		`${esc(c.proc || c.mac || "")} :${esc(String(c.port))}`, `${esc(t.user ? t.user + "@" : "")}${esc(t.sshHost)}`,
+		// host / subnet panels, tag lists
+		"<h1>${esc(name || host)}", "<h1>${esc(note || cidr)}", "${esc(nm || ip)}", "#${esc(x)}",
 		// pubHost banner
 		"${esc(pubHost())}",
 		// settings (server-provided values in value="")
@@ -114,13 +114,39 @@ func TestTEscPinnedInterpolations(t *testing.T) {
 	}
 }
 
-// The audited count below covers exactly the current innerHTML sites. A new
-// one must be audited on purpose, then this number updated.
+// hl() marks the search term. Everything it returns must have gone through
+// esc(), or a host name could smuggle markup in while a search is active.
+func TestTEscHighlightEscapes(t *testing.T) {
+	m := regexp.MustCompile(`(?s)function hl\(s\) \{(.*?)\n\}`).FindStringSubmatch(tEscPanel(t))
+	if m == nil {
+		t.Fatal("function hl(s) not found in panel/index.html")
+	}
+	for _, want := range []string{
+		"return esc(str);",
+		`out += esc(str.slice(i, at)) + "<mark>" + esc(str.slice(at, at + query.length)) + "</mark>";`,
+		"return out + esc(str.slice(i));",
+	} {
+		if !strings.Contains(m[1], want) {
+			t.Errorf("hl() must keep %q", want)
+		}
+	}
+}
+
+// The audited counts below cover exactly the current HTML sinks: the views all
+// go through setHTML(), the settings dialog still assigns innerHTML itself. A
+// new one must be audited on purpose, then the number updated.
 func TestTEscInnerHTMLSiteCount(t *testing.T) {
 	src := tEscPanel(t)
-	n := len(regexp.MustCompile(`\.innerHTML\s*=`).FindAllStringIndex(src, -1))
-	if n != 23 {
-		t.Errorf("panel/index.html has %d innerHTML assignments, audited 23: audit the new/removed site for esc() and update this count and the pinned list in TestTEscPinnedInterpolations", n)
+	for _, c := range []struct {
+		what, re string
+		audited  int
+	}{
+		{"innerHTML assignments", `\.innerHTML\s*=`, 5},
+		{"setHTML() mentions", `\bsetHTML\(`, 20},
+	} {
+		if n := len(regexp.MustCompile(c.re).FindAllStringIndex(src, -1)); n != c.audited {
+			t.Errorf("panel/index.html has %d %s, audited %d: audit the new/removed site for esc() and update this count and the pinned list in TestTEscPinnedInterpolations", n, c.what, c.audited)
+		}
 	}
 	for _, sink := range []string{".outerHTML", "insertAdjacentHTML", "document.write(", "eval("} {
 		if strings.Contains(src, sink) {
