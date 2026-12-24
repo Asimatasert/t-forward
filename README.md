@@ -347,7 +347,7 @@ ports.
 - scrolling scrolls, pinch or `ctrl`+wheel zooms, dragging pans. **Arrange**
   lets you move the boxes by hand; the result is saved **server-side** and looks
   the same on every machine, **Reset layout** drops it. (A layout made with
-  0.9.4 or older is not applied to the new map, but stays in the file.)
+  0.9.3 or older is not applied to the new map, but stays in the file.)
 
 **Tree**: the same tunnels as an outline with columns for the far side and the
 local port. A search opens what it finds and hides the rest. Keyboard: arrow

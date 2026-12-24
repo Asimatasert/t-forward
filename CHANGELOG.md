@@ -3,7 +3,19 @@
 Notable changes to t-forward. Notes for 0.9.3 and earlier are on the
 [releases page](https://github.com/Asimatasert/t-forward/releases).
 
-## 0.9.4 - 2026-12-24
+## 0.10.0 - 2026-12-24
+
+0.9.4 was prepared but never published; its two changes (#82, #83) are part of
+this release.
+
+### Added
+
+- Panel: an Inventory view that lists LAN devices, the hosts behind your tunnels
+  and items added by hand, with a kind, a place and a note for each, and a CSV
+  export. It needs no tunnel. Stored in `inventory.json`, served at
+  `/inventory`. (#86)
+- Panel: tunnels, networks and groups fold to a single line that still names the
+  ports that do not answer. (#87)
 
 ### Security
 
@@ -13,6 +25,10 @@ Notable changes to t-forward. Notes for 0.9.3 and earlier are on the
 
 ### Changed
 
+- Panel: the Map, Tree and LAN views are new. A click on a port copies its
+  connection string, the panel works on a phone, and "Needs attention" also
+  covers ports that do not answer. A map layout made by hand with an older
+  version is not applied; its entries stay in the file. (#85, #87)
 - Tunnel image: a `protocol: gp` tunnel logs one line per start about the
   relaxed secure renegotiation check, and the README describes the remaining
   risk. (#82)
