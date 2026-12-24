@@ -96,6 +96,10 @@ func TestTEscPinnedInterpolations(t *testing.T) {
 		// LAN list + device panel
 		`data-rescan="${esc(i.name)}"`, `${esc(i.cidr || "")}`, "<h1>${esc(ip)}</h1>", `data-fwd="${esc(String(p.port))}"`,
 		"${esc(dev.name || dev.host || dev.ip)}", "${esc(dev.ip)}", "esc(dev.host)", "esc(dev.mac)", "${esc(deviceKey(dev))}",
+		// inventory: rows, details, places
+		`data-id="${esc(e.item.id)}"`, "hl(e.name)", "${hl(e.addr)}", "hl(e.place)", `title="${esc(e.note)}"`,
+		`${hl(e.note.split("\n")[0])}`, `data-ref="${esc(ref)}"`, "${esc(it.name || it.address || \"No name\")}", `["Place", esc(it.place)]`,
+		`<p class="inote">${esc(s)}</p>`, "<b>${esc(from[1])}</b>", `data-v="${esc(p)}"><b>${esc(p)}</b>`, "<h2>${esc(k)} ", "${esc(invError)}",
 		// tunnel panel
 		"<h1>${esc(tunTitle(t))}</h1>", "<span>${esc(typeName(t))}</span>", "esc(t.tunSubnet)", "esc(t.server)", "esc(t.proto)",
 		"${esc(t.socks)}", "t-forward logs ${esc(t.id)}", ":${esc(portOf(f.remote))}", "hl(f.remote)", `${esc(live ? f.local : "port " + showLocal(f))}`,
@@ -142,7 +146,7 @@ func TestTEscInnerHTMLSiteCount(t *testing.T) {
 		audited  int
 	}{
 		{"innerHTML assignments", `\.innerHTML\s*=`, 5},
-		{"setHTML() mentions", `\bsetHTML\(`, 20},
+		{"setHTML() mentions", `\bsetHTML\(`, 24},
 	} {
 		if n := len(regexp.MustCompile(c.re).FindAllStringIndex(src, -1)); n != c.audited {
 			t.Errorf("panel/index.html has %d %s, audited %d: audit the new/removed site for esc() and update this count and the pinned list in TestTEscPinnedInterpolations", n, c.what, c.audited)
@@ -152,5 +156,17 @@ func TestTEscInnerHTMLSiteCount(t *testing.T) {
 		if strings.Contains(src, sink) {
 			t.Errorf("unaudited HTML sink %q in panel/index.html", sink)
 		}
+	}
+}
+
+// kind comes out of inventory.json, which can be edited by hand. It is only
+// ever used through kindOf(), which maps anything unknown to "other".
+func TestTEscInventoryKindIsMapped(t *testing.T) {
+	src := tEscPanel(t)
+	if n := strings.Count(src, "KINDS[it.kind]") + strings.Count(src, "${it.kind"); n != 0 {
+		t.Errorf("raw item kind used %d times; go through kindOf()", n)
+	}
+	if !strings.Contains(src, `const kindOf = (k) => (Object.prototype.hasOwnProperty.call(KINDS, k) ? k : "other");`) {
+		t.Error("kindOf() must map unknown kinds to other")
 	}
 }

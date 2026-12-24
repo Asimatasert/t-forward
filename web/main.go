@@ -130,6 +130,8 @@ func main() {
 	// only guards /conf/ while these do the more impactful writes ungated.
 	mux.HandleFunc("/scan/forward", acts.privileged(acts.handleScanForward))
 	mux.HandleFunc("/scan/device", acts.privileged(acts.handleScanDevice))
+	// GET is open like /state; adding, changing and removing items is privileged
+	mux.HandleFunc("/inventory", acts.privileged(acts.handleInventory))
 	mux.HandleFunc("/notify/test", acts.privileged(acts.handleNotifyTest))
 
 	// ── liveness & version endpoints ───────────────────────────────────────

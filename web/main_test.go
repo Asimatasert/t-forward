@@ -1403,6 +1403,9 @@ func TestMainRoutes(t *testing.T) {
 		{"GET", "/layout", "", 200, "{}", "application/json"},
 		{"GET", "/settings", "", 200, `"adminSet":false`, "application/json"},
 		{"GET", "/scan", "", 200, "", "application/json"},
+		{"GET", "/inventory", "", 200, `{"items":[]}`, "application/json"},
+		{"POST", "/inventory", "not json", 400, "bad json", "application/json"},
+		{"PUT", "/inventory", "{}", 405, "method not allowed", ""},
 		// admin unlock
 		{"GET", "/admin/unlock", "", 405, "method not allowed", ""},
 		{"POST", "/admin/unlock", "{}", 200, `"adminSet":false`, "application/json"},
@@ -1576,6 +1579,7 @@ func TestMainPrivilegedRoutesFollowAdminGate(t *testing.T) {
 		{"POST", "/conf/nosuch", `{}`},
 		{"POST", "/scan/forward", `{"ip":"10.0.0.1","port":"80"}`},
 		{"POST", "/scan/device", `{"id":"aa:bb:cc:dd:ee:ff"}`},
+		{"POST", "/inventory", `{"item":{"name":"x"}}`},
 		{"POST", "/notify/test", `{}`},
 		{"POST", "/settings", `{"claudeApiKey":"k"}`},
 	}
@@ -1614,6 +1618,9 @@ func TestMainPrivilegedRoutesFollowAdminGate(t *testing.T) {
 		}
 	}
 	// reads stay open on the privileged paths
+	if r := d.req("GET", "/inventory", "", nil); r.code != 200 {
+		t.Errorf("GET /inventory = %d, want 200", r.code)
+	}
 	if r := d.req("GET", "/conf/x", "", nil); r.code != 405 {
 		t.Errorf("GET /conf/x = %d, want the handler's 405 (reads bypass the gate)", r.code)
 	}
