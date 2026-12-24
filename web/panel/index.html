@@ -19,7 +19,7 @@
     --line-soft: #212934;
     --text: #e9edf2;
     --dim: #a3aebc;
-    --faint: #788494;
+    --faint: #919dac;
     --copper: #e0954f;
     --copper-hi: #eda664;
     --copper-soft: rgba(224,149,79,0.13);
@@ -136,6 +136,10 @@
   .vb-scroll { display: flex; gap: 6px; flex: 1; min-width: 120px; overflow-x: auto; scrollbar-width: none; padding-right: 20px;
     -webkit-mask: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
   .vb-scroll::-webkit-scrollbar { display: none; }
+  .viewbar > .btn { flex: none; } .viewbar > .btn.on { color: var(--copper); border-color: var(--copper-line); background: var(--copper-soft); }
+  .viewbar > .btn .n { color: var(--faint); font-weight: 450; }
+  .skip { position: absolute; left: 10px; top: -60px; z-index: 90; padding: 9px 14px; border-radius: 8px; color: var(--ink); background: var(--copper); font-weight: 650; }
+  .skip:focus { top: 8px; }
   .vb-note { flex: none; color: var(--faint); font-size: 12px; white-space: nowrap; }
   .vb-select { height: 28px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line-soft); background: var(--canvas); color: var(--dim); font-size: 12px; }
   .stage { flex: 1; position: relative; min-height: 0; overflow: hidden; background: var(--canvas); }
@@ -193,20 +197,11 @@
   @keyframes dash { to { stroke-dashoffset: -10; } }
   #flow { position: absolute; left: 0; top: 0; pointer-events: none; }
   .node { position: absolute; }
-  .you, .tcard, .frame { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
-  .you { padding: 11px 12px; cursor: pointer; }
-  .you.sel, .tcard.sel, .hcard.sel, .tile.sel { border-color: var(--copper); box-shadow: 0 0 0 1px var(--copper); }
-  .you-h { display: flex; align-items: center; gap: 9px; width: 100%; }
-  .you-h b { display: block; font-weight: 650; }
-  .you-h span span { display: block; font: 11px var(--mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; }
-  .you ul { list-style: none; margin: 10px 0 0; padding: 9px 0 0; border-top: 1px solid var(--line-soft); font-size: 11.5px; color: var(--dim); }
-  .you li { display: flex; gap: 6px; justify-content: space-between; line-height: 19px; }
-  .you li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .you li span:last-child { font: 11px/19px var(--mono); color: var(--faint); flex: none; }
-  .you li.hd { color: var(--faint); }
+  .tcard, .frame { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+  .tcard.sel, .hcard.sel, .tile.sel { border-color: var(--copper); box-shadow: 0 0 0 1px var(--copper); }
 
   .tcard { cursor: pointer; padding: 9px 10px 10px; }
-  .tcard:hover, .hcard:hover, .tile:hover, .you:hover { border-color: var(--faint); }
+  .tcard:hover, .hcard:hover, .tile:hover { border-color: var(--faint); }
   .tcard.s-waiting { border-color: rgba(242,207,94,.6); }
   .tcard.s-failed { border-color: rgba(238,111,102,.55); }
   .th { display: flex; align-items: center; gap: 9px; }
@@ -218,6 +213,27 @@
   .tcard:hover .btn.icon { color: var(--dim); }
   .tcard .btn.icon:hover { color: var(--danger); }
   .tl { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  /* folding: one chevron for tunnels, networks and groups, always on the left */
+  .fold { flex: none; display: grid; place-items: center; width: 24px; height: 28px; margin: 0 -5px 0 -6px; border-radius: 6px; color: var(--faint); }
+  .fold:hover:not(:disabled) { color: var(--text); background: var(--raise-2); }
+  .fold:disabled { opacity: .35; cursor: default; }
+  .fold .ic { width: 14px; height: 14px; transition: transform .12s; }
+  [aria-expanded="true"] > .fold .ic, .fold[aria-expanded="true"] .ic { transform: rotate(90deg); }
+  .foldh { display: flex; align-items: center; gap: 7px; min-height: 28px; margin-left: -4px; padding: 0 9px 0 4px; border-radius: 6px; color: var(--dim); font-weight: 600; }
+  .foldh:hover:not(:disabled) { background: var(--raise-2); color: var(--text); }
+  .foldh .ic { width: 14px; height: 14px; color: var(--faint); transition: transform .12s; }
+  .foldh[aria-expanded="true"] .ic { transform: rotate(90deg); }
+  .foldh .n { color: var(--faint); font-weight: 450; }
+  .sum { display: block; max-width: 100%; padding: 4px 8px; margin-left: -8px; border-radius: 6px; color: var(--dim); font-size: 12px; text-align: left; }
+  .sum:hover { background: var(--raise-2); color: var(--text); }
+  .sum .bad { color: var(--danger); } .sum .warn { color: var(--warn); }
+  .cl { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
+  .cl .rates { margin-left: auto; min-width: 0; } .cl .rates i { display: inline-block; min-width: 84px; }
+  .cl .tnote { margin: 0; } .cl .codeform { width: 210px; }
+  .tcard.row { display: flex; align-items: center; padding-block: 5px; }
+  .tcard.row .th { flex: 0 0 218px; }
+  .tcard.row .cl { flex: 1; min-width: 0; margin: 0 0 0 62px; }
+  .frame.closed { padding-block: 5px; cursor: pointer; } .frame.closed:hover { border-color: var(--faint); } .frame.closed .fh { margin-block: 0; }
   .rates { font: 11px/15px var(--mono); font-variant-numeric: tabular-nums; color: var(--dim); text-align: right; white-space: nowrap; min-width: 82px; }
   .rates i { font-style: normal; display: block; min-height: 15px; }
   .tcard .meta { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 7px; color: var(--faint); font-size: 11.5px; }
@@ -263,12 +279,7 @@
   .mapctl .btn { height: 26px; }
   .mapctl .pct { min-width: 44px; padding: 0 4px; font: 11.5px var(--mono); }
   .mapctl .on { color: var(--copper); background: var(--copper-soft); }
-  .legend {
-    position: absolute; left: 16px; bottom: 14px; display: flex; gap: 14px; padding: 5px 10px;
-    color: var(--faint); font-size: 11.5px; background: rgba(12,16,20,.85); border-radius: 7px; pointer-events: none;
-  }
-  .is-empty .legend, .is-empty .mapctl, .is-empty #flow { display: none; }
-  .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+  .is-empty .mapctl, .is-empty #flow { display: none; }
 
   /* ============ tree ============ */
   .tree-wrap, .lan-wrap { position: absolute; inset: 0; overflow: auto; container-type: inline-size; }
@@ -375,12 +386,12 @@
   .inv { cursor: pointer; }
   .inv:hover { background: rgba(255,255,255,.025); }
   .inv.sel { background: var(--copper-soft); }
-  .inv.gone { opacity: .6; }
+  .inv.gone .dn b { color: var(--dim); font-weight: 500; }
   .inv .dip, .ipl, .ino { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ipl { color: var(--dim); } .ino { color: var(--faint); font-size: 12px; }
   .inv .more { color: var(--faint); font-size: 12px; line-height: 24px; }
-  .inv-g h2 { margin: 18px 16px 5px; font-size: 13px; font-weight: 650; }
-  .inv-g h2 .n { color: var(--faint); font-weight: 450; margin-left: 4px; }
+  .inv-g h2 { margin: 12px 16px 3px; font-size: 13px; font-weight: 650; }
+  .inv-g .foldh { font-size: 13px; font-weight: 650; color: var(--text); }
   .inv-err { margin: 12px 16px 0; padding: 9px 12px; border: 1px solid rgba(238,111,102,.4); border-radius: 8px; background: var(--danger-soft); }
   .inote { margin: 9px 2px 0; color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; }
   .ask-f { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; margin-top: 10px; color: var(--dim); }
@@ -537,6 +548,7 @@
     .panel-open .scrim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(5,7,10,.55); }
     .p-close { display: inline-flex; margin: -2px -6px 0 0; }
   }
+  @media (max-width: 1240px) { .viewbar > [data-act="foldall"] { width: 30px; padding: 0; } .viewbar > [data-act="foldall"] span { display: none; } }
   @media (max-width: 1100px) { .totals, .topbar .btn-txt { display: none; } .topbar .btn:not(.keep) { width: 32px; padding: 0; } }
   @media (max-width: 700px) {
     .topbar { flex-wrap: wrap; height: auto; padding: 9px 12px; gap: 9px; }
@@ -549,7 +561,13 @@
     .vb-scroll { flex: none; overflow: visible; mask: none; -webkit-mask: none; }
     .port { height: 30px; } .port .go { padding: 0 9px; } .btn.sm { height: 32px; } .btn.sm.icon { width: 34px; }
     .code-input { height: 36px; font-size: 16px; }
-    .legend, .mapctl { display: none; }
+    .mapctl { display: none; }
+    .viewbar > [data-act="foldall"] { order: -1; width: 44px; height: 36px; border-color: var(--line-soft); }
+    .viewbar > [data-act="you"] { order: -1; height: 36px; }
+    /* 44 px to the finger, unchanged to the eye */
+    .fold { position: relative; width: 32px; height: 36px; } .fold::after { content: ""; position: absolute; inset: -4px -2px -4px -10px; }
+    .tcard .btn.icon { position: relative; } .tcard .btn.icon::after { content: ""; position: absolute; inset: -6px -7px -6px -3px; }
+    .foldh { min-height: 44px; }
     .panel { top: auto; left: 0; right: 0; width: auto; height: 82vh; border-radius: 16px 16px 0 0; border: 1px solid var(--line); transform: translateY(102%); }
     .ev-filters .ev-search { width: 120px; font-size: 16px; }
     .set-row { flex-wrap: wrap; } .set-row label { flex: 1 0 100%; } .set-hint { margin-left: 0; }
@@ -558,6 +576,7 @@
 </style>
 </head>
 <body>
+<button class="skip" data-act="skip">Skip to the content</button>
 <header class="topbar">
   <div class="brand">
     <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#e0954f"/><g fill="none" stroke="#17100a" stroke-width="2.6" stroke-linecap="round"><circle cx="9.5" cy="22.5" r="3.4"/><circle cx="22.5" cy="9.5" r="3.4"/><path d="M12 20 20 12"/></g></svg>
@@ -598,7 +617,6 @@
       <div class="map-wrap" id="map-wrap">
         <div class="map-scroll" id="map-scroll"><div id="map-sizer"><div id="scene"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div></div></div>
         <canvas id="flow" aria-hidden="true"></canvas>
-        <div class="legend"><span><i style="background:var(--rx)"></i>download</span><span><i style="background:var(--tx)"></i>upload</span></div>
         <div class="mapctl" id="mapctl"></div>
       </div>
       <div class="tree-wrap" id="tree-wrap" role="tree" aria-label="Tunnels" hidden></div>
@@ -680,6 +698,8 @@ const ICON = {
   "clipboard-list": '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
   "download": '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
   "trash-2": '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  "chevrons-down-up": '<path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/>',
+  "chevrons-up-down": '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
 };
 const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 document.querySelectorAll("[data-ic]").forEach((el) => { setHTML(el, icon(el.dataset.ic)); });
@@ -775,6 +795,9 @@ const hostsOf = (t, fwds) => [...new Set((fwds || t.forwards).map((f) => hostOf(
 const own = (o, k) => (o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
 const hostReach = (t, h) => (t.state === "on" ? own(t.hostUp, h) : null);
 const portReach = (t, f) => (t.state === "on" ? own(t.portUp, f.remote) : null);
+// waits for a code, failed, or is up with a port that does not answer
+const needsCare = (t) => bucket(t) === "attn" || t.forwards.some((f) => portReach(t, f) === false);
+const inState = (t, b) => (b === "all" ? true : b === "attn" ? needsCare(t) : bucket(t) === b);
 const reachDot = (r) => (r === true ? "ok" : r === false ? "bad" : "");
 const tunnelById = (id) => tunnels.find((t) => t.id === id);
 
@@ -812,7 +835,7 @@ function visibleTunnels() {
   return tunnels.filter((t) =>
     (typeTab === "all" || t.type === typeTab) &&
     (!activeTag || t.tags.includes(activeTag)) &&
-    (stateFilter === "all" || bucket(t) === stateFilter) &&
+    inState(t, stateFilter) &&
     matchesQuery(t));
 }
 
@@ -898,13 +921,17 @@ function subnetFor(t, ip) {
 const segBtn = (act, v, cur, label, n, cls) =>
   `<button data-act="${act}" data-v="${v}" data-fk="${act}|${v}" class="${cur === v ? "on" : ""}${cls ? " " + cls : ""}" aria-pressed="${cur === v}">${label}${n === undefined ? "" : `<span class="n">${n}</span>`}</button>`;
 
+// programs and devices that are connected through a tunnel right now
+const usersNow = () => tunnels.filter((t) => t.state === "on").flatMap((t) => (t.clients || []).map((c) => ({ t, c })));
+// one program that uses three ports is one client
+const clientCount = (cs) => new Set(cs.map((c) => c.ip + "|" + (c.proc || ""))).size;
 function renderViewbar() {
   const el = document.getElementById("viewbar");
   setHTML(document.getElementById("viewseg"),
     segBtn("view", "map", view, icon("waypoints") + "Map") + segBtn("view", "tree", view, icon("list-tree") + "Tree") + segBtn("view", "lan", view, icon("radar") + "LAN") + segBtn("view", "inv", view, icon("clipboard-list") + "Inventory"));
   if (view === "lan" || view === "inv") { setHTML(el, view === "lan" ? lanBar() : invBar()); return; }
   const pool = tunnels.filter((t) => typeTab === "all" || t.type === typeTab);
-  const count = (b) => pool.filter((t) => bucket(t) === b).length;
+  const count = (b) => pool.filter((t) => inState(t, b)).length;
   const attn = count("attn");
   if (stateFilter === "attn" && !attn) stateFilter = "all";
   const tags = {};
@@ -920,7 +947,8 @@ function renderViewbar() {
       types.map((k) => segBtn("type", k, typeTab, TYPES[k][0])).join("") + `</div>` : "") +
     `<div class="vb-scroll">${Object.keys(tags).sort().map((tag) =>
       `<button class="chip${activeTag === tag ? " on" : ""}" data-act="tag" data-v="${esc(tag)}" data-fk="tag|${esc(tag)}" aria-pressed="${activeTag === tag}">${"#" + esc(tag)}<span class="n">${tags[tag]}</span></button>`).join("")}</div>` +
-    (view === "tree" ? `<button class="btn sm quiet" data-act="treeall" data-v="1">Expand all</button><button class="btn sm quiet" data-act="treeall" data-v="0">Collapse all</button>` : ""));
+    (tunnels.length ? foldAllBtn() +
+    `<button class="btn sm${sel.kind === "you" ? " on" : ""}" data-act="you" data-fk="you" title="Programs and devices that use the tunnels right now">${icon("laptop")}${clientCount(usersNow().map(({ c }) => c)) ? plural(clientCount(usersNow().map(({ c }) => c)), "client") : "No clients"}</button>` : ""));
 }
 
 // why a view has nothing to show; null when it has
@@ -969,10 +997,15 @@ const isSel = (kind, tun, k, v) => sel.kind === kind && (kind === "tunnel" ? sel
 // clickable ports), wires are SVG paths, and only the moving traffic dots are
 // painted on a canvas the size of the viewport.
 //
-//   this machine ─┬─ tunnel ── network [ host  host  host ]
-//                 │                       └ through host: tunnel [ host ]
-//                 ├─ relays  [ tile tile tile ]
-//                 └─ idle    [ tile tile tile tile ]
+//   tunnel ─┬─ network [ host  host  host ]
+//           │              └ through host: tunnel [ host ]
+//           └─ network [ host ]
+//   folded tunnel   2 networks, 5 hosts, 12 ports
+//   relays  [ tile tile tile ]
+//   idle    [ tile tile tile tile ]
+//
+// Everything starts at this machine, so it has no box: the "In use" button in
+// the bar above opens what there is to say about it.
 const mapScroll = document.getElementById("map-scroll");
 const mapSizer = document.getElementById("map-sizer");
 const scene = document.getElementById("scene");
@@ -1005,6 +1038,65 @@ function persistLayout() {
       body: JSON.stringify(savedPos),
     }).catch(() => {});
   }, 400);
+}
+
+/* ---- folding ---- */
+// A tunnel, one of its networks or a whole group folds to a single line. Kept
+// per client under "t|<tunnel>", "n|<tunnel>|<cidr>", "g|<group>", "i|<group>"
+// (inventory). A search shows what it finds, folded or not.
+let folded = {};
+try { folded = JSON.parse(stored("tf.folded") || "{}") || {}; } catch (e) { folded = {}; }
+const isFolded = (k) => !query && own(folded, k) === true;
+function setFolded(keys, on) {
+  keys.forEach((k) => { if (on) folded[k] = true; else delete folded[k]; });
+  store("tf.folded", JSON.stringify(folded));
+}
+const foldAttrs = (k) => `data-act="fold" data-k="${esc(k)}" data-fk="f|${esc(k)}" aria-expanded="${!isFolded(k)}"${query ? ' disabled title="A search shows every match"' : ""}`;
+const foldBtn = (k, what) => `<button class="fold" ${foldAttrs(k)} aria-label="Details of ${esc(what)}">${icon("chevron-right")}</button>`;
+const foldHead = (k, label, n) => `<button class="foldh" ${foldAttrs(k)}>${icon("chevron-right")}<span>${esc(label)}</span><span class="n">${n}</span></button>`;
+// what "Collapse all" folds on the map
+function mapFoldKeys() {
+  const m = mapModel(), act = m.vis.filter((t) => t.state !== "off" && !m.relays.includes(t) && t.forwards.length);
+  return [...act.map((t) => "t|" + t.id), ...(m.relays.length ? ["g|relays"] : []), ...(m.idle.length ? ["g|idle"] : [])];
+}
+// One button: collapse while anything is open, expand when all of it is folded.
+// It touches only what the filters show.
+function foldState() {
+  if (view === "inv") return invGroups().map(([k]) => k).filter(Boolean).map((k) => isFolded("i|" + k));
+  if (view === "tree") return visibleTunnels().filter((t) => t.forwards.length).map((t) => !treeIsOpen(t.id, t.state !== "off"));
+  return mapFoldKeys().map(isFolded);
+}
+function foldAllBtn() {
+  const st = foldState(), v = st.includes(false) ? 1 : 0, label = v ? "Collapse all" : "Expand all";
+  return st.length ? `<button class="btn sm quiet" data-act="foldall" data-v="${v}" data-fk="foldall" aria-label="${label}" title="${query ? "A search shows every match" : label}"${query ? " disabled" : ""}>${icon(v ? "chevrons-down-up" : "chevrons-up-down")}<span>${label}</span></button>` : "";
+}
+function foldAll(on) {
+  if (query) return;
+  if (view === "tree") { treeAll(!on); return; }
+  if (view === "inv") setFolded(invGroups().map(([k]) => "i|" + k), on);
+  else {
+    setFolded(mapFoldKeys(), on);
+    if (!on) setFolded(visibleTunnels().flatMap((t) => groupsOf(t).map((g) => netKey(t, g))), false);
+    if (on) mapScroll.scrollTop = 0;
+  }
+  renderViewbar(); renderView(); paintLive();
+}
+// Fold or unfold one box. The others slide to their new place, so that the eye
+// can follow what moved.
+function toggleFold(k) {
+  if (query) return;
+  const was = {};
+  if (view === "map") nodesEl.querySelectorAll(".node[data-key]").forEach((el) => { was[el.dataset.key] = el.offsetTop; });
+  setFolded([k], !isFolded(k));
+  renderViewbar(); renderView(); paintLive();
+  if (view !== "map" || reduceMotion) return;
+  const fade = [{ opacity: 0 }, { opacity: 1 }], how = { duration: 170, easing: "ease-out" };
+  nodesEl.querySelectorAll(".node[data-key]").forEach((el) => {
+    const y = was[el.dataset.key];
+    if (y === undefined) el.animate(fade, how);
+    else if (y !== el.offsetTop) el.animate([{ transform: `translateY(${y - el.offsetTop}px)` }, { transform: "none" }], how);
+  });
+  wiresEl.animate(fade, how);
 }
 
 /* ---- model: which boxes there are ---- */
@@ -1040,27 +1132,32 @@ function mapModel() {
 }
 
 /* ---- boxes ---- */
-function youCard() {
-  const cl = tunnels.filter((t) => t.state === "on").flatMap((t) => (t.clients || []).map((c) => ({ c, t })));
-  const row = ({ c, t }) => `<li title="${esc(c.ip)}${c.mac ? " · " + esc(c.mac) : ""} on port ${esc(String(c.port))}"><span>${esc(c.proc || (c.ip === "127.0.0.1" ? "localhost" : c.ip))}</span><span>${esc(tunTitle(t))}</span></li>`;
-  return `<div class="node you${sel.kind === "you" ? " sel" : ""}" data-key="you" data-act="you">` +
-    `<button class="you-h" data-fk="you"><span class="ttype">${icon("laptop")}</span><span><b>This machine</b><span>${esc(pubHost())}</span></span></button>` +
-    (cl.length ? `<ul><li class="hd">Using it now</li>${cl.slice(0, 5).map(row).join("")}${cl.length > 5 ? `<li class="hd">and ${cl.length - 5} more</li>` : ""}</ul>` : "") + `</div>`;
+// tunnels that ride one of these hosts, and the ones that ride those
+function ridersOf(t, hosts, kids) {
+  return hosts.flatMap((h) => (kids[t.id + "|" + h] || []).flatMap((k) => [k, ...ridersOf(k, hostsOf(k), kids)]));
 }
-function tunnelCard(t, attrs) {
-  const st = t.state, id = esc(t.id);
+// One line for what a folded box hides. Trouble inside it is never hidden.
+function foldSum(t, hosts, kids, nets) {
+  const fw = shownFwds(t).filter((f) => hosts.includes(hostOf(f.remote))), dead = (x, fs) => fs.filter((f) => portReach(x, f) === false).map((f) => `${fwdLabel(f)} ${showLocal(f)}`);
+  const inner = ridersOf(t, hosts, kids), attn = inner.filter((k) => bucket(k) === "attn"), bad = [...dead(t, fw), ...inner.flatMap((k) => dead(k, k.forwards))];
+  return [nets > 1 ? plural(nets, "network") : "", plural(hosts.length, "host"), plural(fw.length, "port"), inner.length ? plural(inner.length, "tunnel") + " inside" : ""].filter(Boolean).join(", ") +
+    (bad.length ? ` <span class="bad">· Not answering: ${esc(bad.slice(0, 2).join(", "))}${bad.length > 2 ? ` and ${bad.length - 2} more` : ""}</span>` : "") + attn.map((k) => ` <span class="${k.state === "failed" ? "bad" : "warn"}">· ${esc(tunTitle(k))} ${k.state === "failed" ? "failed" : "needs a code"}</span>`).join("");
+}
+function tunnelCard(t, kids, attrs, row) {
+  const st = t.state, id = esc(t.id), hosts = hostsOf(t, shownFwds(t)), k = "t|" + t.id, closed = hosts.length > 0 && isFolded(k);
   const meta = [
-    t.clients && st === "on" && t.clients.length ? plural(t.clients.length, "client") : "",
+    t.clients && st === "on" && t.clients.length ? plural(clientCount(t.clients), "client") : "",
     t.socks && st === "on" ? `SOCKS ${esc(portOf(t.socks))}` : "",
     t.jump && t.jump.host && attrs ? `<span class="steel">through ${esc(t.jump.tun)}</span>` : "",
   ].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
-  return `<div class="${attrs ? "node " : ""}tcard s-${esc(st)}${isSel("tunnel", t.id) ? " sel" : ""}" ${attrs || ""} data-act="seltun" data-tun="${id}">` +
-    `<div class="th">${typeIcon(t)}<button class="tt" data-fk="t|${id}" title="${id}"><b>${hl(tunTitle(t))}</b><span>${hl(tunSub(t))}</span></button>` +
-    (st === "on" ? `<button class="btn sm quiet icon" data-act="down" data-tun="${id}" title="Disconnect" aria-label="Disconnect ${id}">${icon("power")}</button>` : "") + `</div>` +
-    (st === "on" ? `<div class="tl">${spark(t)}<span class="rates">${rateEl(t, "rx")}${rateEl(t, "tx")}</span></div>` : "") +
+  return `<div class="${attrs ? "node " : ""}tcard s-${esc(st)}${isSel("tunnel", t.id) ? " sel" : ""}${closed ? " closed" + (row ? " row" : "") : ""}" ${attrs || ""} ${closed ? `data-act="fold" data-k="${esc(k)}"` : `data-act="seltun" data-tun="${id}"`}>` +
+    `<div class="th">${hosts.length ? foldBtn(k, t.id) : ""}${typeIcon(t)}<button class="tt" data-act="seltun" data-tun="${id}" data-fk="t|${id}" title="${id}"><b>${hl(tunTitle(t))}</b><span>${hl(tunSub(t))}</span></button>` +
+    (st === "on" ? `<button class="btn sm quiet icon" data-act="down" data-tun="${id}" title="Disconnect" aria-label="Disconnect ${id}">${icon("power")}</button>` : "") + `</div>` + (closed ? `<div class="cl">` : "") +
+    (st === "on" && !closed ? `<div class="tl">${spark(t)}<span class="rates">${rateEl(t, "rx")}${rateEl(t, "tx")}</span></div>` : "") +
     (st === "waiting" ? `<div class="tnote">Waiting for a verification code</div>${codeForm(t, "map")}` : "") +
     (st === "failed" ? `<div class="tnote">Connection failed</div><div class="tacts"><button class="btn sm primary" data-act="up" data-tun="${id}">Retry</button><button class="btn sm" data-act="down" data-tun="${id}">Clear</button></div>` : "") +
-    (meta ? `<div class="meta">${meta}</div>` : "") + `</div>`;
+    (closed ? `<button class="sum" data-act="fold" data-k="${esc(k)}" title="Show them">${foldSum(t, hosts, kids, groupsOf(t).length)}</button>${st === "on" ? `<span class="rates">${rateEl(t, "rx")}${rateEl(t, "tx")}</span>` : ""}</div>`
+      : meta ? `<div class="meta">${meta}</div>` : "") + `</div>`;
 }
 function hostCard(t, h) {
   const name = own(t.hostNotes, h) || "", tags = own(t.hostTags, h) || [];
@@ -1074,23 +1171,27 @@ function routeHTML(t) {
   hops.push(`<b>${hl(t.sshHost)}</b>`);
   return `<span class="route" title="ssh route; the hosts below are seen from the last stop">${hops.join(icon("chevron-right"))}</span>`;
 }
-function frameHead(t, g, first) {
-  const parts = [];
+function frameHead(t, g, first, kids, many) {
+  const parts = [], k = netKey(t, g), closed = many && isFolded(k);
   if (g.cidr) {
     const note = own(t.subnetNotes, g.cidr);
     parts.push(`<button class="cidr${isSel("subnet", t.id, "cidr", g.cidr) ? " sel" : ""}" data-act="selnet" data-tun="${esc(t.id)}" data-cidr="${esc(g.cidr)}">${hl(g.cidr)}</button>`);
     if (note) parts.push(`<span class="lbl">${hl(note)}</span>`);
+    if (closed) parts.push(`<button class="sum" style="margin:0" data-act="fold" data-k="${esc(k)}" title="Show them">${foldSum(t, g.hosts, kids, 1)}</button>`);
     if (t.tunSubnet === g.cidr && t.tunIP) parts.push(`<span class="me" title="this machine's address in the tunnel">you ${esc(t.tunIP)}</span>`);
   }
   if (first && t.type === "ssh" && t.sshHost && !(t.jump && t.jump.host)) parts.unshift(routeHTML(t));
+  // with a single network the chevron of the tunnel does the same job
+  if (parts.length && many) parts.unshift(foldBtn(k, g.cidr || t.id));
   return parts.length ? `<div class="fh">${parts.join("")}</div>` : "";
 }
+const netKey = (t, g) => `n|${t.id}|${g.cidr}`;
 function hostsHTML(t, g, kids) {
   return `<div class="hosts">${g.hosts.map((h) => hostCard(t, h)).join("")}</div>` +
     g.hosts.flatMap((h) => (kids[t.id + "|" + h] || []).map((k) => {
       const gs = groupsOf(k);
-      return `<div class="nest"><div class="nest-via">through <b>${esc(own(t.hostNotes, h) || h)}</b></div>${tunnelCard(k)}` +
-        gs.map((kg) => hostsHTML(k, kg, kids)).join("") + `</div>`;
+      return `<div class="nest"><div class="nest-via">through <b>${esc(own(t.hostNotes, h) || h)}</b></div>${tunnelCard(k, kids)}` +
+        (isFolded("t|" + k.id) ? "" : gs.map((kg) => hostsHTML(k, kg, kids)).join("")) + `</div>`;
     })).join("");
 }
 const hasNest = (t, g, kids) => g.hosts.some((h) => kids[t.id + "|" + h]);
@@ -1124,17 +1225,17 @@ function renderMap() {
   const phone = vw < 700, z = phone ? 1 : mapZ;
   const arranged = !phone && (arranging || hasSaved());
   const W = arranged ? SCENE_W : vw / z;
-  const stacked = !arranged && W < 800;   // no room for columns: networks go below their tunnel
+  const stacked = !arranged && W < 640;   // no room for columns: networks go below their tunnel
   wrap.classList.toggle("arranging", arranging && arranged);
 
-  const lanes = m.lanes.map((t) => ({ t, groups: groupsOf(t) }));
-  const html = youCard() +
-    lanes.map(({ t, groups }) => tunnelCard(t, `data-key="${esc(t.id)}|cont"`) + groups.map((g, i) => {
-      const head = frameHead(t, g, i === 0);
-      return `<section class="node frame" data-key="${esc(t.id)}|net|${esc(g.cidr)}">${head}${hostsHTML(t, g, m.kids)}</section>`;
+  // a folded tunnel is one line across the map, with a summary where its networks were
+  const lanes = m.lanes.map((t) => { const all = groupsOf(t), closed = all.length > 0 && isFolded("t|" + t.id); return { t, closed, groups: closed ? [] : all }; });
+  const group = (k, label, list, tile) => (list.length ? `<section class="node frame${isFolded("g|" + k) ? " closed" : ""}" data-key="${k}"${isFolded("g|" + k) ? ` data-act="fold" data-k="g|${k}"` : ""}><div class="fh">${foldHead("g|" + k, label, list.length)}</div>${isFolded("g|" + k) ? "" : `<div class="tiles">${list.map(tile).join("")}</div>`}</section>` : "");
+  const html = lanes.map(({ t, groups }) => tunnelCard(t, m.kids, `data-key="${esc(t.id)}|cont"`, !stacked && !arranged) + groups.map((g, i) => {
+      const many = groups.length > 1, closed = many && isFolded(netKey(t, g));
+      return `<section class="node frame${closed ? " closed" : ""}" data-key="${esc(t.id)}|net|${esc(g.cidr)}"${closed ? ` data-act="fold" data-k="${esc(netKey(t, g))}"` : ""}>${frameHead(t, g, i === 0, m.kids, many)}${closed ? "" : hostsHTML(t, g, m.kids)}</section>`;
     }).join("")).join("") +
-    (m.relays.length ? `<section class="node frame" data-key="relays"><div class="fh"><span class="lbl">Local relays</span><span>${m.relays.length}</span></div><div class="tiles">${m.relays.map(relayTile).join("")}</div></section>` : "") +
-    (m.idle.length ? `<section class="node frame" data-key="idle"><div class="fh"><span class="lbl">Idle</span><span>${m.idle.length}</span></div><div class="tiles">${m.idle.map(idleTile).join("")}</div></section>` : "");
+    group("relays", "Local relays", m.relays, relayTile) + group("idle", "Idle", m.idle, idleTile);
   const changed = setHTML(nodesEl, html);
   const sig = [Math.round(W), z, arranged, stacked].join() + JSON.stringify(arranged ? savedPos : 0);
   if (!changed && sig === mapSig) return;
@@ -1142,16 +1243,13 @@ function renderMap() {
 
   const box = {};   // key -> {el,x,y,w,h}
   nodesEl.querySelectorAll(".node[data-key]").forEach((el) => { box[el.dataset.key] = { el, x: 0, y: 0, w: 0, h: 0 }; });
-  const M = stacked ? 12 : 22, YOU_W = 178, CARD_W = 232, GAP = 20;
-  const spineX = stacked ? M + 13 : M + YOU_W + 20;
-  const cardX = stacked ? M + 32 : spineX + 26;
+  const M = stacked ? 12 : 22, CARD_W = 240, GAP = stacked ? 16 : 20, cardX = M;
   const frameX = stacked ? cardX : cardX + CARD_W + 40;
   const right = W - M;
   // widths first, then one read of all heights, then the positions
   const setW = (b, w) => { if (b) { b.w = Math.round(w); b.el.style.width = b.w + "px"; } };
-  setW(box.you, stacked ? W - 2 * M : YOU_W);
-  lanes.forEach(({ t, groups }) => {
-    setW(box[t.id + "|cont"], stacked ? right - cardX : CARD_W);
+  lanes.forEach(({ t, groups, closed }) => {
+    setW(box[t.id + "|cont"], stacked || (closed && !arranged) ? right - cardX : CARD_W);
     groups.forEach((g) => {
       const avail = right - frameX, cols = Math.min(g.hosts.length, Math.max(1, Math.floor((avail - 14) / 204)));
       setW(box[t.id + "|net|" + g.cidr], stacked || cols >= 3 || hasNest(t, g, m.kids) ? avail : Math.min(avail, Math.max(cols * 268 + 14, g.cidr || t.type === "ssh" ? 330 : 0)));
@@ -1164,16 +1262,17 @@ function renderMap() {
     b.x = p ? p.x : x; b.y = p ? p.y : y; b.saved = !!p;
     return b;
   };
-  put("you", M, M);
   // hand-placed lanes keep their place; everything else flows below them
-  let y = stacked ? M + box.you.h + 16 : M;
+  let y = M;
   if (arranged) {
     Object.keys(box).forEach((k) => {
       const p = savedPos[POS + k];
-      if (p && k !== "you") y = Math.max(y, p.y + box[k].h + GAP);
+      if (p) y = Math.max(y, p.y + box[k].h + GAP);
     });
   }
-  lanes.forEach(({ t, groups }) => {
+  lanes.forEach(({ t, groups, closed }, i) => {
+    // folded tunnels follow each other closely, like the rows of a list
+    if (i && closed && lanes[i - 1].closed && !arranged) y -= GAP - 8;
     const c = put(t.id + "|cont", cardX, y);
     let fy = c.saved ? c.y : y; if (stacked) fy += c.h + 8;
     groups.forEach((g) => {
@@ -1182,7 +1281,8 @@ function renderMap() {
     });
     if (!c.saved) y = Math.max(c.y + c.h, groups.length ? fy - 10 : 0) + GAP;
   });
-  ["relays", "idle"].forEach((k) => { if (box[k]) { const b = put(k, cardX, y); if (!b.saved) y += b.h + GAP; } });
+  let shut = false;
+  ["relays", "idle"].forEach((k) => { if (box[k]) { if (shut && isFolded("g|" + k) && !arranged) y -= GAP - 8; shut = isFolded("g|" + k); const b = put(k, cardX, y); if (!b.saved) y += b.h + GAP; } });
   let H = 0, SW = W;
   Object.values(box).forEach((b) => {
     b.el.style.left = b.x + "px"; b.el.style.top = b.y + "px";
@@ -1192,7 +1292,7 @@ function renderMap() {
   scene.style.width = SW + "px"; scene.style.height = H + "px";
   scene.style.transform = z === 1 ? "" : `scale(${z})`;
   mapSizer.style.width = Math.floor(SW * z) + "px"; mapSizer.style.height = Math.floor(H * z) + "px";
-  drawWires(box, lanes, m, { spineX, stacked, arranged });
+  drawWires(box, lanes, { stacked, arranged });
 }
 
 // A wire as an SVG path plus the points a traffic dot walks along. Corners of
@@ -1225,38 +1325,21 @@ function curveWire(ax, ay, bx, by) {
   }
   return withLength(`M${ax} ${ay}C${ax + mx} ${ay} ${bx - mx} ${by} ${bx} ${by}`, pts);
 }
-function drawWires(box, lanes, m, o) {
+// the wire from a tunnel to each of its networks
+function drawWires(box, lanes, o) {
   const PY = 23;       // where a wire meets a box, from its top
-  const you = box.you, x0 = you.x + you.w, y0 = you.y + PY, sx = o.spineX, paths = [], flows = [];
-  const add = (w, cls) => paths.push(`<path d="${w.d}" class="${cls}"/>`);
-  const flow = (w, ids, share) => { if (ids.length) flows.push({ ids, share, w, dots: [] }); };
-  const start = o.stacked ? [[sx, you.y + you.h]] : [[x0, y0], [sx, y0]];
-  let last = null;
-  // from this machine to a tunnel: a shared spine with one branch per box, so
-  // only the branch carries the colour of the tunnel's state
-  const trunk = (b, cls, ids) => {
-    const y = b.y + PY;
-    if (o.arranged) { const w = curveWire(x0, y0, b.x, y); add(w, cls); flow(w, ids, 1); return; }
-    if (!o.stacked && Math.abs(y - y0) < 2) { const w = orthoWire([[x0, y0], [b.x, y]]); add(w, cls); flow(w, ids, 1); return; }
-    add(orthoWire([[sx, y - 2 * CORNER], [sx, y], [b.x, y]]), cls);
-    flow(orthoWire([...start, [sx, y], [b.x, y]]), ids, 1);
-    last = y - CORNER;
-  };
-  const cls = (t) => `${t.state === "on" ? "" : esc(t.state)}${selected === t.id && sel.kind !== "you" ? " sel" : ""}`;
+  const paths = [], flows = [];
   lanes.forEach(({ t, groups }) => {
-    const c = box[t.id + "|cont"];
-    trunk(c, cls(t), [t.id]);
+    const c = box[t.id + "|cont"], cls = `${t.state === "on" ? "" : esc(t.state)}${selected === t.id ? " sel" : ""}`;
     groups.forEach((g) => {
-      const f = box[t.id + "|net|" + g.cidr], ax = c.x + c.w, ay = c.y + PY, by = f.y + PY, mx = (ax + f.x) / 2;
+      const f = box[t.id + "|net|" + g.cidr], ax = c.x + c.w, ay = c.y + PY, by = f.y + Math.min(PY, f.h / 2), mx = (ax + f.x) / 2;
       if (o.stacked && f.y - (c.y + c.h) > 12) return;   // a second network sits right below the first one
       const w = o.stacked ? orthoWire([[c.x + 24, c.y + c.h], [c.x + 24, f.y]]) : o.arranged ? curveWire(ax, ay, f.x, by)
         : Math.abs(ay - by) < 2 ? orthoWire([[ax, ay], [f.x, by]]) : orthoWire([[ax, ay], [mx, ay], [mx, by], [f.x, by]]);
-      add(w, cls(t)); flow(w, [t.id], 1 / groups.length);
+      paths.push(`<path d="${w.d}" class="${cls}"/>`);
+      flows.push({ ids: [t.id], share: 1 / groups.length, w, dots: [] });
     });
   });
-  if (box.relays) trunk(box.relays, "", m.relays.map((t) => t.id));
-  if (box.idle) trunk(box.idle, "off", []);
-  if (last !== null) paths.unshift(`<path d="${orthoWire([...start, [sx, last]]).d}"/>`);
   setHTML(wiresEl, paths.join(""));
   flowEdges = flows;
 }
@@ -1345,6 +1428,11 @@ function startNodeDrag() {
     drag.from[k] = p;
     if (!savedPos[POS + k]) savedPos[POS + k] = p;
     if (key.endsWith("|cont") && k.startsWith(key.slice(0, -4) + "net|")) drag.move.push(k);
+  });
+  // networks of a folded tunnel are not on the page, but their places move too
+  if (key.endsWith("|cont")) Object.keys(savedPos).forEach((p) => {
+    const k = p.slice(POS.length);
+    if (p.startsWith(POS + key.slice(0, -4) + "net|") && !drag.from[k]) { drag.from[k] = savedPos[p]; drag.move.push(k); }
   });
 }
 function endDrag(ev) {
@@ -1440,7 +1528,7 @@ function treeSet(key, open) {
   if (query) return;   // a search shows every match, folded or not
   treeOpen[key] = open;
   store("tf.treeOpen", JSON.stringify(treeOpen));
-  renderTree();
+  renderViewbar(); renderTree(); paintLive();
 }
 function treeAll(open) {
   visibleTunnels().forEach((t) => {
@@ -1448,7 +1536,7 @@ function treeAll(open) {
     groupsOf(t).forEach((g) => { delete treeOpen[t.id + "|" + g.cidr]; g.hosts.forEach((h) => { delete treeOpen[t.id + "|" + h]; }); });
   });
   store("tf.treeOpen", JSON.stringify(treeOpen));
-  renderTree();
+  renderViewbar(); renderTree(); paintLive();
 }
 
 function treeRow(o) {
@@ -1701,6 +1789,7 @@ function invBar() {
   return `<div class="seg" role="group" aria-label="Source">${segBtn("invsrc", "all", invSrc, "All", all.length)}${segBtn("invsrc", "lan", invSrc, "LAN", n("lan"))}${segBtn("invsrc", "tun", invSrc, "Behind tunnels", n("tun"))}${segBtn("invsrc", "own", invSrc, "By hand", n("own"))}</div>` +
     `<div class="vb-scroll">${Object.keys(KINDS).filter((k) => kinds[k]).map((k) => `<button class="chip${invKind === k ? " on" : ""}" data-act="invkind" data-v="${k}" data-fk="invkind|${k}" aria-pressed="${invKind === k}">${KINDS[k][0]}<span class="n">${kinds[k]}</span></button>`).join("")}</div>` +
     `<select class="vb-select" id="inv-group" aria-label="Group the list">${[["where", "Group by source"], ["kind", "Group by kind"], ["place", "Group by place"], ["none", "One list"]].map(([k, l]) => `<option value="${k}"${invGroup === k ? " selected" : ""}>${l}</option>`).join("")}</select>` +
+    (invGroup === "none" ? "" : foldAllBtn()) +
     `<button class="btn sm quiet" data-act="invcsv" title="Save the listed entries as a CSV file">${icon("download")}CSV</button>` +
     `<button class="btn sm primary" data-act="invadd">${icon("plus")}Add item</button>`;
 }
@@ -1715,6 +1804,17 @@ function invRow(e) {
     `<span class="dip">${hl(e.addr)}</span><span class="ipl">${invGroup === "place" ? "" : hl(e.place)}</span>` +
     `<div class="ports">${chips.slice(0, 4).join("")}${chips.length > 4 ? `<span class="more">and ${chips.length - 4} more</span>` : ""}</div><span class="ino" title="${esc(e.note)}">${hl(e.note.split("\n")[0])}</span></div>`;
 }
+// the shown entries as [group name, entries]; one group without a name for "One list"
+function invGroups(list = invShown(invEntries())) {
+  const title = { where: (e) => e.where, kind: (e) => KINDS[e.kind][0], place: (e) => e.place || "No place", none: () => "" }[invGroup], groups = new Map();
+  list.forEach((e) => { const k = title(e); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); });
+  const names = [...groups.keys()];
+  if (invGroup === "where") {   // own items first, what is gone last; the rest as discovered
+    const rank = (k) => (k === "Added by hand" ? 0 : k === "Not seen any more" ? 2 : 1);
+    names.sort((a, b) => rank(a) - rank(b));
+  } else names.sort((a, b) => (a === "No place") - (b === "No place") || a.localeCompare(b));
+  return names.map((k) => [k, groups.get(k)]);
+}
 function renderInv() {
   const el = document.getElementById("inv-wrap"), all = invEntries(), list = invShown(all);
   if (invError && !all.length) { setHTML(el, `<div class="empty"><h2>The inventory cannot be read</h2><p>${esc(invError)}</p></div>`); return; }
@@ -1723,16 +1823,9 @@ function renderInv() {
     return;
   }
   if (!list.length) { setHTML(el, `<div class="empty"><h2>Nothing matches</h2><p>No entry fits the search and the filters.</p><button class="btn" data-act="clear">Clear search and filters</button></div>`); return; }
-  const title = { where: (e) => e.where, kind: (e) => KINDS[e.kind][0], place: (e) => e.place || "No place", none: () => "" }[invGroup], groups = new Map();
-  list.forEach((e) => { const k = title(e); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); });
-  const names = [...groups.keys()];
-  if (invGroup === "where") {   // own items first, what is gone last; the rest as discovered
-    const rank = (k) => (k === "Added by hand" ? 0 : k === "Not seen any more" ? 2 : 1);
-    names.sort((a, b) => rank(a) - rank(b));
-  } else names.sort((a, b) => (a === "No place") - (b === "No place") || a.localeCompare(b));
-  setHTML(el, (invError ? `<div class="inv-err">${esc(invError)}</div>` : "") + `<div class="inv-head"><span></span><span>Name</span><span>Address</span><span>${invGroup === "place" ? "" : "Place"}</span><span>Ports</span><span>Note</span></div>` + names.map((k) => {
-    const es = groups.get(k).sort(byAddr);
-    return `<section class="inv-g">${k ? `<h2>${esc(k)} <span class="n">${es.length}</span></h2>` : ""}${es.map(invRow).join("")}</section>`;
+  setHTML(el, (invError ? `<div class="inv-err">${esc(invError)}</div>` : "") + `<div class="inv-head"><span></span><span>Name</span><span>Address</span><span>${invGroup === "place" ? "" : "Place"}</span><span>Ports</span><span>Note</span></div>` + invGroups(list).map(([k, es]) => {
+    es.sort(byAddr);
+    return `<section class="inv-g">${k ? `<h2>${foldHead("i|" + k, k, es.length)}</h2>` : ""}${k && isFolded("i|" + k) ? "" : es.map(invRow).join("")}</section>`;
   }).join("") + `<div class="tree-pad"></div>`);
 }
 
@@ -1834,7 +1927,10 @@ function openPanel(on) { document.body.classList.toggle("panel-open", on); }
 function select(next, id) {
   sel = next;
   if (id) selected = id;
-  renderView(); renderPanel();
+  // picked from a search: keep it in sight when the search is cleared
+  const t = query && next.host && tunnelById(next.tun);
+  if (t) setFolded(["t|" + t.id, `n|${t.id}|${subnetFor(t, next.host)}`], false);
+  renderViewbar(); renderView(); renderPanel();
   panelEl.scrollTop = 0;
   openPanel(true);
   if (evSelOnly) renderEvents();
@@ -1930,11 +2026,11 @@ function renderSubnet(tunId, cidr) {
 }
 
 function renderYou() {
-  const on = tunnels.filter((t) => t.state === "on"), cl = on.flatMap((t) => (t.clients || []).map((c) => ({ t, c })));
+  const on = tunnels.filter((t) => t.state === "on"), cl = usersNow();
   return `<div class="p-top"><span class="ttype">${icon("laptop")}</span><div><h1>This machine</h1><p class="p-sub">Every forward is reachable at <span class="mono">${esc(pubHost())}</span></p></div>${closeBtn()}</div>` +
     `<div class="p-acts"><button class="btn" data-act="addtunnel">${icon("plus")}Add tunnel</button>${on.length ? `<button class="btn danger" data-act="downall">Disconnect all</button>` : ""}</div>` +
-    sec("Connected tunnels", on.length) + (on.length ? `<div class="box">${on.map((t) => `<button class="phost" style="background:none" data-act="seltun" data-tun="${esc(t.id)}">${typeIcon(t)}<b>${esc(tunTitle(t))}</b><span class="ip">${rateEl(t, "rx", "span")} ${rateEl(t, "tx", "span")}</span></button>`).join("")}</div>` : `<p class="p-help">None right now.</p>`) +
-    (cl.length ? sec("Using them now", cl.length) + kv(cl.map(({ t, c }) => [esc(c.proc || (c.ip === "127.0.0.1" ? "localhost" : c.ip)), `${esc(tunTitle(t))} :${esc(String(c.port))}`])) : "");
+    sec("Using the tunnels now", clientCount(cl.map(({ c }) => c))) + (cl.length ? kv(cl.map(({ t, c }) => [esc(c.proc || (c.ip === "127.0.0.1" ? "localhost" : c.ip)), `${esc(tunTitle(t))} :${esc(String(c.port))}`])) : `<p class="p-help">No program or device right now.</p>`) +
+    sec("Connected tunnels", on.length) + (on.length ? `<div class="box">${on.map((t) => `<button class="phost" style="background:none" data-act="seltun" data-tun="${esc(t.id)}">${typeIcon(t)}<b>${esc(tunTitle(t))}</b><span class="ip">${rateEl(t, "rx", "span")} ${rateEl(t, "tx", "span")}</span></button>`).join("")}</div>` : `<p class="p-help">None right now.</p>`);
 }
 
 function renderLanPanel() {
@@ -2642,6 +2738,8 @@ function setView(v) {
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
+  // typing a code is not a wish to see the details, which cover the field on a phone
+  if (e.target.closest(".codeform") && !el.closest(".codeform")) return;
   const d = el.dataset, t = d.tun ? tunnelById(d.tun) : null, f = t && d.i !== undefined ? t.forwards[+d.i] : null;
   switch (d.act) {
     case "view": setView(d.v); break;
@@ -2654,7 +2752,9 @@ document.addEventListener("click", (e) => {
     case "selhost": if (t) select({ kind: "host", tun: t.id, host: d.host }, t.id); break;
     case "selnet": if (t) select({ kind: "subnet", tun: t.id, cidr: d.cidr }, t.id); break;
     case "toggle": { const r = el.closest("[data-key]"); if (r) treeSet(r.dataset.key, r.getAttribute("aria-expanded") !== "true"); break; }
-    case "treeall": treeAll(d.v === "1"); break;
+    case "fold": if (!arranging) toggleFold(d.k); break;
+    case "skip": { const to = document.querySelector("#stage > :not([hidden]) :is(.fold, .foldh, [role=treeitem], button)"); if (to) to.focus(); break; }
+    case "foldall": foldAll(d.v === "1"); break;
     case "up": actUp(d.tun); break;
     case "down": actDown(d.tun); break;
     case "copy": if (f) copyText(connString(f)); break;

@@ -12,7 +12,7 @@ relays as small YAML files, bring them up with one command (each in its own
 isolated container), and reach everything through stable `localhost` ports — with
 an optional live web panel that maps your tunnels and even discovers your LAN.
 
-![t-forward web panel, Map view: this machine, its tunnels with live traffic, and behind each one the networks with their hosts and ports](docs/map-view.png)
+![t-forward web panel, Map view: tunnels with live traffic, and behind each one the networks with their hosts and ports](docs/map-view.png)
 
 <sub>The web panel's **Map** (all data shown is synthetic). Click a port to copy a ready-made connection string.</sub>
 
@@ -324,8 +324,15 @@ The panel has four views. They share the search box (`/` focuses
 it), which finds tunnels, hosts, IPs, ports, tags, places and notes, and the detail
 pane on the right (a drawer on small screens).
 
-**Map**: this machine, its tunnels, and behind each tunnel the networks with
-their hosts and ports.
+**Map**: your tunnels, and behind each one the networks with their hosts and
+ports.
+- the chevron on the left folds a tunnel, one of its networks, or the groups at
+  the end to a single line, **Collapse all** does it for everything the filters
+  show. The line still says what is inside, which ports do not answer and
+  whether a code is needed. Every browser remembers its own state; a search
+  shows its matches either way;
+- the **clients** button in the bar lists the programs and devices that use the
+  tunnels right now;
 - every port is a button: a click copies the ready-made connection string
   (`ssh -p … user@host`, `psql …`, `redis-cli …`), the arrow next to it opens
   http/vnc/rdp addresses;
@@ -347,6 +354,8 @@ local port. A search opens what it finds and hides the rest. Keyboard: arrow
 keys move and fold, `Enter` selects, `c` copies.
 
 Both show the tunnels by state (connected, needs attention, idle), type and tag.
+**Needs attention** means: waits for a code, failed, or has a port that does not
+answer.
 Names, notes and tags can be edited in the detail pane and are written safely
 back to the YAML. The **Events** bar at the bottom opens into a filterable
 console (connections, tunnels, auth, errors).
@@ -377,7 +386,8 @@ so the panel is also useful as nothing but an inventory.
   a discovered entry is guessed from its ports and name until you set it;
 - an entry with details stays in the list, marked "Not seen any more", when its
   tunnel is deleted or a scan does not find it;
-- filter by source and kind, group by source, kind or place, save the list as CSV.
+- filter by source and kind, group by source, kind or place, fold the groups you
+  do not need, save the list as CSV.
 
 Items are stored in `inventory.json` next to `conf.d/` (mode `600`, readable JSON;
 an item you type in by hand needs no `id`). Changes need the admin PIN once one is
