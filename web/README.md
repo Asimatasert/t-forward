@@ -103,6 +103,7 @@ Hardening flags:
 - `event`   — classified log lines (conn / tunnel / auth / error)
 - `waiting` — a tunnel is blocking on a TOTP code
 - `inventory` — the whole inventory, after every change
+- `settings`  — something in the settings changed by itself; fetch them again
 
 ## Actions
 
@@ -116,8 +117,10 @@ For `TOTP=true` tunnels the code arrives out-of-band (SMS/mail/Telegram)
 ~10-30 s after the password. Supply it any of these ways:
 
 - **Panel / CLI** — type it into the panel, or `t-forward code <name> <code>`.
+- **Telegram** — the bot asks the connected people and takes the answer. Set up in
+  the settings dialog; see "Codes by Telegram" in the main README.
 - **Webhook** — `POST /totp/<name>` with the token; e.g. an iPhone Shortcut
-  that reads the SMS and POSTs, or a Telegram bot.
+  that reads the SMS and POSTs.
 - **TOTP_COMMAND** — set it in the tunnel's conf; the daemon runs it when the
   tunnel starts waiting and delivers the first 4-8 digit run from its stdout.
   Because it is arbitrary shell run as the daemon user, auto-execution is

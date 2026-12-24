@@ -20,6 +20,8 @@ func newTestActions(t *testing.T) (*Actions, *time.Time) {
 		t.Fatal(err)
 	}
 	a := &Actions{docker: &Docker{confDir: confDir}}
+	a.hub = NewHub()
+	a.codes = newCodeBot(a)
 	clock := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	a.gate.now = func() time.Time { return clock }
 	return a, &clock

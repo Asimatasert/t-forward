@@ -40,6 +40,8 @@ type TelegramConf struct {
 	// each event type can post to its own forum topic. A missing/empty key
 	// posts to the chat's General topic (or a non-forum chat).
 	Topics map[string]string `json:"topics,omitempty"`
+	// who may send verification codes to the bot (see telegram_codes.go)
+	CodeUsers []CodeUser `json:"codeUsers,omitempty"`
 }
 
 // NotifyConf holds the global per-event toggles plus per-tunnel / per-host
@@ -247,6 +249,10 @@ func (a *Actions) handleSettings(w http.ResponseWriter, r *http.Request) {
 			"telegramConfigured": s.Telegram.BotToken != "" && s.Telegram.ChatID != "",
 			"telegramChatId":     s.Telegram.ChatID, // not a secret; helps confirm the target
 			"telegramTopics":     s.Telegram.Topics,
+			"telegramTokenSet":   s.Telegram.BotToken != "",
+			"codeUsers":          append([]CodeUser{}, s.Telegram.CodeUsers...),
+			"codeError":          a.codes.lastErr(),
+			"codeLinkOpen":       a.codes.linkOpen(),
 			"claudeKeySet":       s.ClaudeAPIKey != "",
 			"notify":             s.Notify,
 		})
@@ -326,6 +332,10 @@ func (a *Actions) handleSettings(w http.ResponseWriter, r *http.Request) {
 			s.AdminSecretHash = hashPIN(*in.AdminPin)
 		}
 		if in.TelegramToken != nil && *in.TelegramToken != "" {
+			if *in.TelegramToken != s.Telegram.BotToken {
+				// nobody has opened the new bot yet, and it cannot write first
+				s.Telegram.CodeUsers = nil
+			}
 			s.Telegram.BotToken = *in.TelegramToken
 		}
 		if in.TelegramChatID != nil {
@@ -352,6 +362,7 @@ func (a *Actions) handleSettings(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
+		a.codes.kick()
 		out := map[string]any{"ok": true}
 		if newPin {
 			// the PIN changed: every old session dies, the caller (who just

@@ -53,6 +53,8 @@ type Actions struct {
 	// runSlots bounds concurrent CLI runs started by handlers (see acquireRun).
 	runOnce  sync.Once
 	runSlots chan struct{}
+
+	codes *codeBot // verification codes by Telegram
 }
 
 // maxConcurrentRuns caps the t-forward CLI invocations the handlers run at the
@@ -65,13 +67,21 @@ const maxConcurrentRuns = 8
 // 429 with Retry-After and returns false; otherwise the caller must call
 // releaseRun when the run is over.
 func (a *Actions) acquireRun(w http.ResponseWriter) bool {
+	if a.takeRun() {
+		return true
+	}
+	w.Header().Set("Retry-After", "5")
+	writeJSON(w, http.StatusTooManyRequests, map[string]any{"ok": false, "error": "too many operations in progress, retry shortly"})
+	return false
+}
+
+// takeRun is acquireRun without the HTTP answer.
+func (a *Actions) takeRun() bool {
 	a.runOnce.Do(func() { a.runSlots = make(chan struct{}, maxConcurrentRuns) })
 	select {
 	case a.runSlots <- struct{}{}:
 		return true
 	default:
-		w.Header().Set("Retry-After", "5")
-		writeJSON(w, http.StatusTooManyRequests, map[string]any{"ok": false, "error": "too many operations in progress, retry shortly"})
 		return false
 	}
 }
@@ -88,7 +98,9 @@ func (a *Actions) opCtx() context.Context {
 }
 
 func NewActions(hub *Hub, d *Docker, sc *Scanner, tfPath string) *Actions {
-	return &Actions{hub: hub, docker: d, scanner: sc, tfPath: tfPath}
+	a := &Actions{hub: hub, docker: d, scanner: sc, tfPath: tfPath}
+	a.codes = newCodeBot(a)
+	return a
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

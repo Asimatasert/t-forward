@@ -1,14 +1,12 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 )
 
 // telegramAPI is the Bot API origin; a variable so tests can point it at a
@@ -44,30 +42,9 @@ func sendTelegram(token, chatID, threadID, text string) error {
 	if threadID != "" {
 		payload["message_thread_id"] = threadID
 	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return err
-	}
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Post(
-		telegramAPI+"/bot"+token+"/sendMessage",
-		"application/json", bytes.NewReader(body),
-	)
-	if err != nil {
-		return scrubTelegramErr(err, token)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		var apiErr struct {
-			Description string `json:"description"`
-		}
-		_ = json.NewDecoder(resp.Body).Decode(&apiErr)
-		if apiErr.Description != "" {
-			return fmt.Errorf("telegram: %s", apiErr.Description)
-		}
-		return fmt.Errorf("telegram api: %s", resp.Status)
-	}
-	return nil
+	ctx, cancel := context.WithTimeout(context.Background(), tgCallTimeout)
+	defer cancel()
+	return tgCall(ctx, token, "sendMessage", payload, nil)
 }
 
 // notifyState fires (async, best-effort) a Telegram notification for tunnel

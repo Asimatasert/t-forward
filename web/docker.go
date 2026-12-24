@@ -125,11 +125,15 @@ type Docker struct {
 	// default: it is arbitrary command execution as the daemon user, so it must be
 	// switched on explicitly (-allow-totp-command / TF_ALLOW_TOTP_COMMAND).
 	allowTotpCmd bool
+	// onWaiting, when set, gets the tunnels that wait for a code from a person,
+	// once a second. One whose automatic source is still busy is not in it.
+	onWaiting func(tuns []string)
 
 	mu      sync.Mutex
 	tailers map[string]*tailer   // container name -> active tailer
 	lastNet map[string]netSample // container name -> last stats sample
 	armed   map[string]bool      // tunnel id -> TOTP_COMMAND already fired this wait
+	autoRun map[string]bool      // tunnel id -> an automatic source is looking for the code
 	// parsed-conf cache: State() runs every couple of seconds and would otherwise
 	// fork yq for every conf each time. Keyed by tunnel name, invalidated on the
 	// file's mtime/size changing.
@@ -184,6 +188,7 @@ func NewDocker(hub *Hub, configDir, tfPath string) *Docker {
 		tailers:    make(map[string]*tailer),
 		lastNet:    make(map[string]netSample),
 		armed:      make(map[string]bool),
+		autoRun:    make(map[string]bool),
 		confCache:  make(map[string]confCacheEntry),
 		live:       make(map[string]*liveData),
 		lastWarnAt: make(map[string]time.Time),
@@ -910,6 +915,9 @@ func (d *Docker) WaitingLoop(ctx context.Context) {
 		}
 		entries, err := os.ReadDir(d.stateDir)
 		if err != nil {
+			if d.onWaiting != nil {
+				d.onWaiting(nil)
+			}
 			continue
 		}
 		// Build slug -> canonical tunnel ID map from the current state so we can
@@ -919,6 +927,7 @@ func (d *Docker) WaitingLoop(ctx context.Context) {
 		var slugToID map[string]string
 		var stateByID map[string]string
 		waitingNow := make(map[string]bool)
+		var manual []string
 		for _, e := range entries {
 			if !e.IsDir() || !strings.HasPrefix(e.Name(), "auth-") {
 				continue
@@ -958,6 +967,14 @@ func (d *Docker) WaitingLoop(ctx context.Context) {
 			waitingNow[tun] = true
 			d.hub.Broadcast("waiting", map[string]any{"tun": tun})
 			d.maybeAutoCode(ctx, tun)
+			d.mu.Lock()
+			if !d.autoRun[tun] {
+				manual = append(manual, tun)
+			}
+			d.mu.Unlock()
+		}
+		if d.onWaiting != nil {
+			d.onWaiting(manual)
 		}
 		// forget arming state for tunnels that are no longer waiting so a later
 		// reconnect re-fires TOTP_COMMAND
@@ -1008,7 +1025,15 @@ func (d *Docker) maybeAutoCode(ctx context.Context, tun string) {
 		return
 	}
 	cmdStr := c.TotpCommand
+	d.mu.Lock()
+	d.autoRun[tun] = true
+	d.mu.Unlock()
 	go func() {
+		defer func() {
+			d.mu.Lock()
+			delete(d.autoRun, tun)
+			d.mu.Unlock()
+		}()
 		timeout := 45 * time.Second
 		if useIMAP {
 			timeout = 120 * time.Second

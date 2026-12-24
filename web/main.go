@@ -133,6 +133,7 @@ func main() {
 	// GET is open like /state; adding, changing and removing items is privileged
 	mux.HandleFunc("/inventory", acts.privileged(acts.handleInventory))
 	mux.HandleFunc("/notify/test", acts.privileged(acts.handleNotifyTest))
+	mux.HandleFunc("/notify/codes", acts.privileged(acts.handleNotifyCodes))
 
 	// ── liveness & version endpoints ───────────────────────────────────────
 	// /healthz is unauthenticated (bypasses tokenMiddleware) so systemd / uptime
@@ -182,6 +183,7 @@ func main() {
 	// Tunnel mutations run on this daemon-lifetime context, not the HTTP request
 	// context, so a client disconnect can't SIGKILL an up/down/code mid-flight.
 	acts.baseCtx = ctx
+	dock.onWaiting = acts.codes.setWaiting
 
 	// background live readers
 	go dock.StatsLoop(ctx)
@@ -191,6 +193,7 @@ func main() {
 	go dock.ClientsLoop(ctx)
 	go dock.HostPingLoop(ctx)
 	go scanner.Loop(ctx)
+	go acts.codes.Run(ctx)
 
 	srv := &http.Server{
 		Addr:    *addr,
