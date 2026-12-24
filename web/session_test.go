@@ -132,6 +132,7 @@ func TestCookiesReplayedFromAnotherPortDoNotAuthenticate(t *testing.T) {
 		{"/scan/forward", `{"ip":"192.0.2.1","port":"80"}`},
 		{"/scan/device", `{"id":"aa:bb:cc:dd:ee:ff"}`},
 		{"/notify/test", `{}`},
+		{"/notify/codes", `{"do":"connect"}`},
 		{"/settings", `{"claudeApiKey":"k"}`},
 	} {
 		r := d.req("POST", c.path, c.body, map[string]string{"Cookie": adminJar})

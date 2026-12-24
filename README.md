@@ -245,9 +245,19 @@ Verification code for 'office' (arrives via SMS / mail / Telegram): _
 
 Type the code when it lands (usually 10–30 s later) and press Enter — the tunnel
 comes up and forwards start. If `totp_secret` is set, openconnect generates the
-code itself and no prompt appears. The web daemon can also inject codes without a
-stored secret: `POST /totp/<name> {code}` (a phone shortcut / bot), or a
-`totp_command:` in the conf whose stdout supplies the code.
+code itself and no prompt appears.
+
+With the web daemon running, a code can also come from somewhere else, and no
+secret is stored:
+
+- **Telegram** — the bot asks you when a tunnel waits, you answer in the chat.
+  See [Codes by Telegram](#codes-by-telegram).
+- **Your phone** — an automation sends the SMS to `POST /totp/<name>`, as
+  `{"code": "123456"}` or the whole message as `{"text": "…"}`. The
+  [wiki](https://github.com/Asimatasert/t-forward/wiki) shows it step by step for
+  the iPhone.
+- **A mailbox or a command** — `vpn.totp_imap`, or `totp_command:` whose stdout
+  supplies the code.
 
 A **rejected password fails fast** with a clear error instead of hanging on the
 code prompt — so a wrong credential never masquerades as “still waiting”.
@@ -394,6 +404,36 @@ an item you type in by hand needs no `id`). Changes need the admin PIN once one 
 set. **It is plain text: do not keep passwords in it.** There is no field for them
 on purpose. `GET /inventory` returns the list, `POST /inventory` takes
 `{"item": {…}}` to add or replace and `{"remove": "<id>"}` to delete.
+
+### Codes by Telegram
+
+When a tunnel waits for a verification code, a Telegram bot can ask you for it.
+Your phone does not need to reach the panel, and the daemon needs no public
+address: it fetches the messages itself.
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and save its
+   token under **Settings → Telegram** in the panel. Use a bot of its own for
+   t-forward, because Telegram gives the messages of a bot to one program only.
+2. Press **Connect my Telegram**, open the link and press **Start**. The link works
+   once and for 10 minutes.
+3. Start a tunnel that needs a code. The bot asks; answer with the code or paste the
+   whole message it came in.
+
+What to know:
+
+- It is off until somebody is connected, and passing on a code is all it can do.
+- Only the private chat of a connected person counts. Groups and strangers are
+  ignored without an answer.
+- A code is used only for a tunnel the bot has asked about, and only when it was
+  sent after the question. When it is not clear which tunnel or which number is
+  meant, the bot asks back instead of trying, because gateways lock accounts after
+  a few wrong codes. With several tunnels waiting, reply to the right question or
+  write `office 123456`.
+- A tunnel with `totp_imap` or `totp_command` is asked about only after that source
+  has failed.
+- The code passes through Telegram's servers, and a bot chat is not end-to-end
+  encrypted. It is a one-time code, but if your rules forbid that, use the panel or
+  the webhook.
 
 ## Architecture
 

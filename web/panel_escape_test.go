@@ -113,6 +113,7 @@ func TestTEscPinnedInterpolations(t *testing.T) {
 		// pubHost banner
 		"${esc(pubHost())}",
 		// settings (server-provided values in value="")
+		"<b>${esc(u.name)}</b>", `aria-label="Remove ${esc(u.name)}"`, `data-id="${esc(u.id)}"`, "${esc(s.codeError)}", `href="${esc(codeLink)}"`, "<code>${esc(codeLink)}</code>",
 		`value="${esc(topics[k] || "")}"`, `value="${esc(s.telegramChatId || "")}"`,
 	}
 	for _, p := range pinned {
@@ -150,7 +151,7 @@ func TestTEscInnerHTMLSiteCount(t *testing.T) {
 		audited  int
 	}{
 		{"innerHTML assignments", `\.innerHTML\s*=`, 5},
-		{"setHTML() mentions", `\bsetHTML\(`, 24},
+		{"setHTML() mentions", `\bsetHTML\(`, 25},
 	} {
 		if n := len(regexp.MustCompile(c.re).FindAllStringIndex(src, -1)); n != c.audited {
 			t.Errorf("panel/index.html has %d %s, audited %d: audit the new/removed site for esc() and update this count and the pinned list in TestTEscPinnedInterpolations", n, c.what, c.audited)

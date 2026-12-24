@@ -629,6 +629,8 @@ func TestActionsHandleTotp(t *testing.T) {
 			{"body", "/totp/prod", `{"code":"222222"}`, "code prod 222222"},
 			{"query beats body", "/totp/prod?code=333333", `{"code":"444444"}`, "code prod 333333"},
 			{"trailing slash", "/totp/prod/?code=555555", ``, "code prod 555555"},
+			{"whole SMS", "/totp/prod", `{"text":"Your code is 666666.\nNever share it."}`, "code prod 666666"},
+			{"code beats text", "/totp/prod", `{"code":"777777","text":"888888"}`, "code prod 777777"},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
@@ -650,6 +652,9 @@ func TestActionsHandleTotp(t *testing.T) {
 		log := e.useStubCLI(t, 0)
 		cases := []struct{ target, body, err string }{
 			{"/totp/?code=123456", ``, "invalid name"},
+			{"/totp/prod", `{"text":"code 1234 or 5678"}`, "no code, or more than one, in the text"},
+			{"/totp/prod", `{"text":"hello"}`, "no code, or more than one, in the text"},
+			{"/totp/prod", `{"text":"  "}`, "invalid code"},
 			{"/totp/?code=123456", `{"code":"123456"}`, "invalid name"},
 			{"/totp/..%2Fx?code=123456", ``, "invalid name"},
 			{"/totp/-x?code=123456", ``, "invalid name"},

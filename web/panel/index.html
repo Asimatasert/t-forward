@@ -529,6 +529,12 @@
   .set-tog.on .knob { background: var(--ok); }
   .modal-actions { display: flex; gap: 8px; align-items: center; margin-top: 22px; }
   .set-msg { font-size: 12px; color: var(--dim); }
+  .set-err::first-letter { text-transform: uppercase; }
+  .set-err { margin-bottom: 10px; padding: 9px 12px; border: 1px solid rgba(238,111,102,.4); border-radius: 8px; background: var(--danger-soft); overflow-wrap: anywhere; }
+  .set-users { margin-bottom: 10px; } .set-users > div { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; } .set-users > div + div { border-top: 1px solid var(--line-soft); }
+  .set-users b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; } .set-users .ip { margin-left: auto; color: var(--faint); font-size: 12px; }
+  .set-link { padding: 12px; border: 1px solid var(--line); border-radius: 8px; } .set-link p { margin: 0 0 9px; color: var(--dim); }
+  .set-link code { display: block; margin-bottom: 11px; overflow-wrap: anywhere; user-select: all; font-size: 12px; } .set-link div { display: flex; gap: 8px; } .set-link a { text-decoration: none; }
   .set-lock { text-align: center; padding: 20px 0; }
   .set-lock p { color: var(--dim); margin: 0 0 14px; }
   #toast {
@@ -2474,7 +2480,7 @@ async function action(path, body, okMsg) {
       body: JSON.stringify(body || {}),
     });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok !== false) { if (okMsg !== null) toast(okMsg || "Done"); return true; }
+    if (r.ok && j.ok !== false) { if (okMsg !== null) toast(okMsg || "Done"); return j; }
     if (r.status === 403 && j.needPin) { toast("Locked. Enter the admin PIN, then try again."); adminUnlocked = false; openSettings(); return false; }
     toast("Failed: " + (j.error || r.status));
     return false;
@@ -2548,6 +2554,10 @@ async function renderSettings() {
       <button class="btn" id="set-tgtest" type="button">Send test message</button>
       <span class="set-msg" id="set-tgtest-msg"></span></div>
 
+    <div class="set-sec">Verification codes by Telegram</div>
+    <div class="set-hint" style="margin-left:0">When a tunnel waits for a code, the bot asks you in a private chat and passes your answer on. It can do nothing else, and it answers nobody but the people listed here. The bot must belong to t-forward alone: Telegram gives its messages to one program only.</div>
+    <div id="set-codes"></div>
+
     <div class="set-sec">Notify on</div>
     <div class="set-toggles">${tog("down", "Tunnel down")}${tog("up", "Tunnel up")}${tog("warn", "Warnings & errors")}${tog("reach", "Reachability change")}</div>
     <div class="set-hint" style="margin-left:0">Each event can post to its own Telegram forum topic — leave blank for the chat's General topic.</div>
@@ -2563,6 +2573,7 @@ async function renderSettings() {
       <button class="btn" onclick="closeSettings()">Close</button>
       <button class="btn primary" id="set-save">Save</button>
     </div>`;
+  renderCodeUsers(s);
   el.querySelectorAll(".set-tog").forEach((t) => t.addEventListener("click", () => t.classList.toggle("on")));
   el.querySelector("#set-save").addEventListener("click", () => saveSettings(el, s));
   el.querySelector("#set-tgtest").addEventListener("click", () => testNotify(el));
@@ -2591,6 +2602,36 @@ async function testNotify(el, event) {
   } catch (e) { msg.textContent = "failed: " + e; }
   btn.disabled = false;
 }
+// The part about codes by Telegram. It acts at once, apart from "Save", and is
+// drawn again alone when somebody connects, so nothing typed above gets lost.
+let codeLink = "";   // the one-time link this page asked for last
+function renderCodeUsers(s) {
+  const el = document.getElementById("set-codes"); if (!el) return;
+  const users = s.codeUsers || [], open = codeLink && s.codeLinkOpen;
+  setHTML(el, (s.codeError ? `<div class="set-err">${esc(s.codeError)}</div>` : "") +
+    (users.length ? `<div class="box set-users">${users.map((u) => `<div><b>${esc(u.name)}</b><span class="ip">${esc(u.id)}</span><button class="btn sm quiet" type="button" data-act="coderm" data-id="${esc(u.id)}" aria-label="Remove ${esc(u.name)}">Remove</button></div>`).join("")}</div>` : "") +
+    (open ? `<div class="set-link"><p>Open this link where you use Telegram and press <b>Start</b>. It works once and for 10 minutes; whoever opens it is connected, so do not pass it on.</p><code>${esc(codeLink)}</code>
+      <div><a class="btn primary" href="${esc(codeLink)}" target="_blank" rel="noopener noreferrer">Open Telegram</a><button class="btn" type="button" data-act="codecopy">Copy link</button></div></div>`
+      : `<button class="btn" type="button" data-act="codeadd"${s.telegramTokenSet ? "" : " disabled"}>${users.length ? "Connect another person" : "Connect my Telegram"}</button>${s.telegramTokenSet ? "" : `<span class="set-msg" style="margin-left:10px">Save a bot token first.</span>`}`));
+}
+async function refreshCodeUsers() {
+  if (document.getElementById("settings-modal").hidden || !document.getElementById("set-codes")) return;
+  const s = await fetchSettings();
+  if (s) renderCodeUsers(s);
+}
+async function connectTelegram() {
+  const r = await action("/notify/codes", { do: "connect" }, null);
+  if (!r || !/^https:\/\/t\.me\/\w+\?start=\w+$/.test(r.link || "")) return;
+  codeLink = r.link;
+  setTimeout(refreshCodeUsers, (r.minutes || 10) * 60000 + 500);   // it has run out
+  refreshCodeUsers();
+}
+async function removeCodeUser(id) {
+  const s = await fetchSettings(), u = s && (s.codeUsers || []).find((x) => String(x.id) === id);
+  if (!u || !await ask({ title: `Remove ${u.name}?`, text: "The bot stops asking this person for codes and ignores their messages.", ok: "Remove", danger: true })) return;
+  if (await action("/notify/codes", { do: "remove", id }, "Removed")) refreshCodeUsers();
+}
+
 async function saveSettings(el, prev) {
   const notify = {};
   el.querySelectorAll(".set-tog").forEach((t) => { notify[t.dataset.nf] = t.classList.contains("on"); });
@@ -2783,6 +2824,9 @@ document.addEventListener("click", (e) => {
     case "openaddr": { const x = inventory.find((y) => y.id === d.id); if (x && /^https?:\/\/\S+$/i.test(x.address)) openURI(x.address); break; }
     case "closepanel": openPanel(false); break;
     case "settings": openSettings(); break;
+    case "codeadd": connectTelegram(); break;
+    case "coderm": removeCodeUser(d.id); break;
+    case "codecopy": copyText(codeLink); break;
     case "downall": actDownAll(); break;
     case "addtunnel": addTunnelHelp(); break;
     case "scanhelp": scanHelp(); break;
@@ -2979,6 +3023,7 @@ function connectSSE() {
   on("waiting", (d) => { const t = tunnelById(d.tun); if (t && t.state !== "waiting") { t.state = "waiting"; renderAll(); } });
   on("scan", applyScan);
   on("inventory", applyInventory);
+  on("settings", refreshCodeUsers);   // somebody connected or was removed, or the bot has a problem
 }
 
 /* ================================================================= start */

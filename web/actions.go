@@ -53,6 +53,8 @@ type Actions struct {
 	// runSlots bounds concurrent CLI runs started by handlers (see acquireRun).
 	runOnce  sync.Once
 	runSlots chan struct{}
+
+	codes *codeBot // verification codes by Telegram
 }
 
 // maxConcurrentRuns caps the t-forward CLI invocations the handlers run at the
@@ -65,13 +67,21 @@ const maxConcurrentRuns = 8
 // 429 with Retry-After and returns false; otherwise the caller must call
 // releaseRun when the run is over.
 func (a *Actions) acquireRun(w http.ResponseWriter) bool {
+	if a.takeRun() {
+		return true
+	}
+	w.Header().Set("Retry-After", "5")
+	writeJSON(w, http.StatusTooManyRequests, map[string]any{"ok": false, "error": "too many operations in progress, retry shortly"})
+	return false
+}
+
+// takeRun is acquireRun without the HTTP answer.
+func (a *Actions) takeRun() bool {
 	a.runOnce.Do(func() { a.runSlots = make(chan struct{}, maxConcurrentRuns) })
 	select {
 	case a.runSlots <- struct{}{}:
 		return true
 	default:
-		w.Header().Set("Retry-After", "5")
-		writeJSON(w, http.StatusTooManyRequests, map[string]any{"ok": false, "error": "too many operations in progress, retry shortly"})
 		return false
 	}
 }
@@ -88,7 +98,9 @@ func (a *Actions) opCtx() context.Context {
 }
 
 func NewActions(hub *Hub, d *Docker, sc *Scanner, tfPath string) *Actions {
-	return &Actions{hub: hub, docker: d, scanner: sc, tfPath: tfPath}
+	a := &Actions{hub: hub, docker: d, scanner: sc, tfPath: tfPath}
+	a.codes = newCodeBot(a)
+	return a
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -285,7 +297,8 @@ func (a *Actions) handleCode(w http.ResponseWriter, r *http.Request) {
 	a.deliverCode(w, r, body["name"], body["code"])
 }
 
-// handleTotp: POST /totp/<name>, code from JSON body {code} or ?code=
+// handleTotp: POST /totp/<name>, code from JSON body {code} or ?code=. A phone
+// that cannot pick the code out of an SMS sends the whole message as {text}.
 func (a *Actions) handleTotp(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -295,7 +308,14 @@ func (a *Actions) handleTotp(w http.ResponseWriter, r *http.Request) {
 	name = strings.Trim(name, "/")
 	code := r.URL.Query().Get("code")
 	if code == "" {
-		code = decodeBody(r)["code"]
+		body := decodeBody(r)
+		code = body["code"]
+		if text := strings.TrimSpace(body["text"]); code == "" && text != "" {
+			if code = codeIn(text); code == "" {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "no code, or more than one, in the text"})
+				return
+			}
+		}
 	}
 	a.deliverCode(w, r, name, code)
 }

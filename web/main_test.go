@@ -1441,6 +1441,8 @@ func TestMainRoutes(t *testing.T) {
 		// notify (POST would reach for the Telegram API, so only the method gate is exercised)
 		{"GET", "/notify/test", "", 405, "method not allowed", ""},
 		{"PUT", "/notify/test", `{}`, 405, "method not allowed", ""},
+		{"GET", "/notify/codes", "", 405, "method not allowed", ""},
+		{"POST", "/notify/codes", `{"do":"connect"}`, 400, "save a bot token first", "application/json"},
 		// near misses of exact-match patterns
 		{"GET", "/state/", "", 404, "", ""},
 		{"GET", "/settings/", "", 404, "", ""},
@@ -1581,6 +1583,7 @@ func TestMainPrivilegedRoutesFollowAdminGate(t *testing.T) {
 		{"POST", "/scan/device", `{"id":"aa:bb:cc:dd:ee:ff"}`},
 		{"POST", "/inventory", `{"item":{"name":"x"}}`},
 		{"POST", "/notify/test", `{}`},
+		{"POST", "/notify/codes", `{"do":"connect"}`},
 		{"POST", "/settings", `{"claudeApiKey":"k"}`},
 	}
 	for _, c := range locked {

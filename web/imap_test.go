@@ -77,7 +77,7 @@ func TestIMAPUsesExistingCodeCommand(t *testing.T) {
 	delivery := filepath.Join(dir, "delivery")
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("TEST_DELIVERY", delivery)
-	d := &Docker{confDir: dir, stateDir: dir, tfPath: filepath.Join(dir, "t-forward"), armed: map[string]bool{}, hub: NewHub()}
+	d := &Docker{confDir: dir, stateDir: dir, tfPath: filepath.Join(dir, "t-forward"), armed: map[string]bool{}, autoRun: map[string]bool{}, hub: NewHub()}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d.maybeAutoCode(ctx, "example") // No allowTotpCmd: built-in IMAP needs no shell opt-in.

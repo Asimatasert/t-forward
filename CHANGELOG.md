@@ -3,6 +3,15 @@
 Notable changes to t-forward. Notes for 0.9.3 and earlier are on the
 [releases page](https://github.com/Asimatasert/t-forward/releases).
 
+## Unreleased
+
+### Added
+
+- Panel: a Telegram bot can ask you for the verification code of a waiting tunnel
+  and pass your answer on. Off until you connect yourself with a one-time link.
+- `POST /totp/<name>` takes the whole SMS as `{"text": "…"}` and finds the code in
+  it, so a phone automation needs a single step.
+
 ## 0.10.0 - 2026-12-24
 
 0.9.4 was prepared but never published; its two changes (#82, #83) are part of
