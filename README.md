@@ -494,6 +494,14 @@ once the tunnel is up — **wipes `/auth`** and drops a `ready` marker the CLI
 waits on. Only non-secret operands (`VPN_SERVER`, `VPN_USER`, the public
 `SERVERCERT` pin, `FORWARDS`, …) are passed as env.
 
+openconnect's own output goes through a filter before it reaches the container
+log (`t-forward logs`, the panel): the value of every `key=value` whose key names
+a cookie, token, secret or password, and AnyConnect's `webvpn` cookie, is shown as
+`<redacted>`. A GlobalProtect login, for example, prints its
+`portal-userauthcookie`, which can log in again without the password or the code.
+Lines written before this change stay in the log of a running container until it
+is recreated.
+
 ### State = Docker
 
 There is no database and no daemon-of-record. A tunnel’s existence, status and

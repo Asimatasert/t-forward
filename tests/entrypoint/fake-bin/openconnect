@@ -12,6 +12,8 @@
 #   certbad    refuse the certificate (not CA-trusted) and exit 1
 #   certpin    refuse a certificate that does not match --servercert, exit 1
 #   exit       exit at once with FAKE_OC_RC (default 1)
+#   gpcookie   like up, but first print session values the way a GlobalProtect
+#              login reports them (fake values, on stdout and on stderr)
 # FAKE_OC_PIN: the pin a trust-on-first-use probe (--non-inter) prints.
 # $FAKE_STATE/openconnect.openssl gets, per call, the content of the OpenSSL
 # config the call would use, or one line "system default".
@@ -44,6 +46,14 @@ fi
 
 case "$mode" in
     up)      touch "$FS/tun0_up"; echo "Established connection"; linger openconnect stoppable ;;
+    gpcookie)
+        echo "GlobalProtect login returned authentication-source=Local_Auth"
+        echo "GlobalProtect login returned portal-userauthcookie=FAKEUSERAUTHCOOKIE+/=0123"
+        echo "GlobalProtect login returned portal-prelogonuserauthcookie=FAKEPRELOGONCOOKIE"
+        echo "GlobalProtect login returned usually-equals-4=4"
+        echo "Got session token=FAKESESSIONTOKEN&user=username1" >&2
+        echo "Set-Cookie: webvpn=FAKEWEBVPN; path=/; secure" >&2
+        touch "$FS/tun0_up"; echo "Established connection"; linger openconnect stoppable ;;
     notun)   echo "Got CONNECT response: HTTP/1.1 200 OK"; linger openconnect stoppable ;;
     reject)  echo "Login failed." >&2; echo "Password:"; linger openconnect stoppable ;;
     certbad)
