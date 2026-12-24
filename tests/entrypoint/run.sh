@@ -731,6 +731,31 @@ run_ep
 rc 1
 out_has "ERROR: the server certificate does not match the pinned vpn.servercert (pinned pin-sha256:PINNED=, server presented pin-sha256:PRESENTEDPIN+/=)"
 
+# The filter on its own, with real time: a line written in one go must come out
+# as one line even when it arrives late in the filter's wait, and a cut inside
+# the key word ("...authcoo" | "kie=VALUE") must not leave the value in clear.
+redact_fns=$(sed -n '/^mask_secrets() {/,/^}/p;/^redact_secrets() {/,/^}/p' "$EP")
+redact_late() { # redact_late DELAY1 PART1 DELAY2 PART2 -> the filter's output
+    ( eval "$redact_fns"
+      { "$REAL_SLEEP" "$1"; printf '%s' "$2"; "$REAL_SLEEP" "$3"; printf '%s' "$4"; } | redact_secrets )
+}
+
+begin "redact: a line that arrives late in the wait and pauses inside the key is masked as one line"
+o=$(redact_late 0.15 'GlobalProtect login returned portal-userauthcoo' 0.1 $'kie=FAKECOOKIEVALUE\n')
+check "the value is not in the output" not grep -qF FAKECOOKIEVALUE <<<"$o"
+check "one masked line (was: $o)" test "$o" = 'GlobalProtect login returned portal-userauthcookie=<redacted>'
+
+begin "redact: a line that pauses inside the value is masked as one line"
+o=$(redact_late 0.15 'GlobalProtect login returned portal-userauthcookie=FAKEHEAD' 0.1 $'FAKETAIL\n')
+check "neither part of the value is in the output (was: $o)" not grep -qE 'FAKEHEAD|FAKETAIL' <<<"$o"
+
+begin "redact: a prompt without a newline still goes out while the writer waits"
+p=$(mktemp "$TMP/redact.XXXXXX")
+( eval "$redact_fns"; { printf 'Password: '; "$REAL_SLEEP" 2; } | redact_secrets >"$p" ) &
+rpid=$!; "$REAL_SLEEP" 1
+check "after 1 s the prompt is out (was: [$(cat "$p")])" test "$(cat "$p")" = 'Password: '
+wait "$rpid"
+
 begin "openconnect: a re-asked password without a newline is reported at once"
 cfg_oc; E FAKE_OC_MODE=reprompt
 run_ep
