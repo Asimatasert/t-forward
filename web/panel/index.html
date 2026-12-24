@@ -102,7 +102,7 @@
     flex: none; display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 16px;
     background: var(--surface); border-bottom: 1px solid var(--line-soft);
   }
-  .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+  .brand { flex: none; white-space: nowrap; display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
   .brand svg { width: 24px; height: 24px; display: block; }
   .viewseg button { height: 28px; padding: 0 12px; font-size: 13px; }
   .viewseg button.on { background: var(--copper); color: var(--ink); font-weight: 650; }
@@ -369,6 +369,34 @@
     .port { height: 30px; } .port .go { padding: 0 9px; }
   }
 
+  /* ============ inventory ============ */
+  .inv, .inv-head { display: grid; grid-template-columns: 30px minmax(130px, 1.2fr) minmax(104px, .8fr) minmax(80px, .7fr) minmax(0, 1.7fr) minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 7px 16px; }
+  .inv-head { position: sticky; top: 0; z-index: 2; height: 30px; padding-block: 0; color: var(--faint); font-size: 11.5px; background: var(--canvas); border-bottom: 1px solid var(--line-soft); }
+  .inv { cursor: pointer; }
+  .inv:hover { background: rgba(255,255,255,.025); }
+  .inv.sel { background: var(--copper-soft); }
+  .inv.gone { opacity: .6; }
+  .inv .dip, .ipl, .ino { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ipl { color: var(--dim); } .ino { color: var(--faint); font-size: 12px; }
+  .inv .more { color: var(--faint); font-size: 12px; line-height: 24px; }
+  .inv-g h2 { margin: 18px 16px 5px; font-size: 13px; font-weight: 650; }
+  .inv-g h2 .n { color: var(--faint); font-weight: 450; margin-left: 4px; }
+  .inv-err { margin: 12px 16px 0; padding: 9px 12px; border: 1px solid rgba(238,111,102,.4); border-radius: 8px; background: var(--danger-soft); }
+  .inote { margin: 9px 2px 0; color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ask-f { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; margin-top: 10px; color: var(--dim); }
+  .ask .ask-f input, .ask-f select, .ask-f textarea { width: 100%; height: 34px; margin: 0; padding: 0 10px; color: var(--text); background: var(--canvas); border: 1px solid var(--line); border-radius: 8px; outline: none; }
+  .ask-f textarea { height: 92px; padding: 8px 10px; resize: vertical; }
+  .ask-f select:focus, .ask-f textarea:focus { border-color: var(--copper); }
+  .ask-f input::placeholder, .ask-f textarea::placeholder { color: var(--faint); }
+  .ask p.ask-err { color: var(--danger); } .ask-err:empty { display: none; }
+  @container (max-width: 700px) {
+    .inv-head { display: none; }
+    .inv { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 9px 12px; }
+    .inv .ipl, .inv .ino, .inv .ports { grid-column: 2 / -1; }
+    .inv .ipl:empty, .inv .ino:empty, .inv .ports:empty { display: none; }
+    .inv-g h2 { margin-inline: 12px; }
+  }
+
   /* ============ events ============ */
   .events { flex: none; position: relative; display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--line-soft); }
   .events.open { height: var(--events-h, 218px); max-height: 60vh; }
@@ -500,7 +528,7 @@
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
   /* ============ smaller screens ============ */
-  @media (max-width: 1340px) { .conn span:last-child, .brand span { display: none; } }
+  @media (max-width: 1420px) { .conn span:last-child, .brand span { display: none; } }
   @media (max-width: 1140px) {
     /* the side panel becomes a drawer that opens on selection */
     .panel-grip { display: none; }
@@ -509,12 +537,13 @@
     .panel-open .scrim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(5,7,10,.55); }
     .p-close { display: inline-flex; margin: -2px -6px 0 0; }
   }
-  @media (max-width: 960px) { .totals, .topbar .btn-txt { display: none; } .topbar .btn:not(.keep) { width: 32px; padding: 0; } }
+  @media (max-width: 1100px) { .totals, .topbar .btn-txt { display: none; } .topbar .btn:not(.keep) { width: 32px; padding: 0; } }
   @media (max-width: 700px) {
     .topbar { flex-wrap: wrap; height: auto; padding: 9px 12px; gap: 9px; }
     .topbar .hide-sm { display: none; }
     .search { order: 9; flex: 1 0 100%; } .search input { height: 38px; font-size: 16px; } .search .ic { top: 12px; } .search kbd { display: none; }
-    .viewseg { flex: 1; } .viewseg button { flex: 1; justify-content: center; height: 32px; }
+    .viewseg { flex: 1; } .viewseg button { flex: 1 0 auto; justify-content: center; height: 32px; padding: 0 8px; } .viewseg .ic { display: none; }
+    .ask-f { grid-template-columns: 1fr; gap: 4px; } .ask .ask-f input, .ask-f select, .ask-f textarea { font-size: 16px; }
     .topbar .btn.icon { width: 38px; height: 38px; }
     .viewbar { padding: 0 12px; } .seg button { height: 30px; } .chip { height: 30px; border-radius: 15px; }
     .vb-scroll { flex: none; overflow: visible; mask: none; -webkit-mask: none; }
@@ -574,6 +603,7 @@
       </div>
       <div class="tree-wrap" id="tree-wrap" role="tree" aria-label="Tunnels" hidden></div>
       <div class="lan-wrap" id="lan-wrap" hidden></div>
+      <div class="lan-wrap" id="inv-wrap" hidden></div>
     </div>
 
     <section class="events" id="events" aria-label="Events">
@@ -647,6 +677,9 @@ const ICON = {
   "cpu": '<path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
   "tv": '<path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/>',
   "rotate-cw": '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  "clipboard-list": '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  "download": '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  "trash-2": '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
 };
 const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 document.querySelectorAll("[data-ic]").forEach((el) => { setHTML(el, icon(el.dataset.ic)); });
@@ -704,11 +737,11 @@ function stored(k) { try { return localStorage.getItem(k); } catch (e) { return 
 // does not store.
 let tunnels = [];
 let loaded = false;             // a first snapshot has arrived
-let view = "map";               // map | tree | lan
+let view = "map";               // map | tree | lan | inv
 let typeTab = "all";            // all | vpn | ssh | local
 let stateFilter = "all";        // all | on | attn | off
 let activeTag = null;
-let query = "";                 // the search box; it filters all three views
+let query = "";                 // the search box; it filters every view
 let selected = "";              // tunnel id
 let sel = { kind: "tunnel" };   // what the side panel shows
 
@@ -868,8 +901,8 @@ const segBtn = (act, v, cur, label, n, cls) =>
 function renderViewbar() {
   const el = document.getElementById("viewbar");
   setHTML(document.getElementById("viewseg"),
-    segBtn("view", "map", view, icon("waypoints") + "Map") + segBtn("view", "tree", view, icon("list-tree") + "Tree") + segBtn("view", "lan", view, icon("radar") + "LAN"));
-  if (view === "lan") { setHTML(el, lanBar()); return; }
+    segBtn("view", "map", view, icon("waypoints") + "Map") + segBtn("view", "tree", view, icon("list-tree") + "Tree") + segBtn("view", "lan", view, icon("radar") + "LAN") + segBtn("view", "inv", view, icon("clipboard-list") + "Inventory"));
+  if (view === "lan" || view === "inv") { setHTML(el, view === "lan" ? lanBar() : invBar()); return; }
   const pool = tunnels.filter((t) => typeTab === "all" || t.type === typeTab);
   const count = (b) => pool.filter((t) => bucket(t) === b).length;
   const attn = count("attn");
@@ -897,18 +930,19 @@ function emptyState(vis) {
     return authWarned ? box("Not signed in", "Open the panel through its /?token= link; the daemon prints it when it starts.")
       : box("Connecting to the daemon", "The tunnels appear with the first answer.");
   }
-  if (!tunnels.length) return box("No tunnels yet", "Every tunnel is one YAML file in the conf.d folder. It shows up here as soon as you save it.", `<button class="btn primary" data-act="addtunnel">${icon("plus")}Add a tunnel</button>`);
+  if (!tunnels.length) return box("No tunnels yet", "Every tunnel is one YAML file in the conf.d folder. It shows up here as soon as you save it. The inventory works without any.", `<button class="btn primary" data-act="addtunnel">${icon("plus")}Add a tunnel</button> <button class="btn" data-act="view" data-v="inv">Open the inventory</button>`);
   if (!vis.length) return box("Nothing matches", "No tunnel fits the search and the filters.", `<button class="btn" data-act="clear">Clear search and filters</button>`);
   return null;
 }
 function clearFilters() {
   typeTab = "all"; stateFilter = "all"; activeTag = null; query = "";
   lanIface = "all"; lanPort = ""; lanOnly = "all";
+  invSrc = "all"; invKind = "";
   document.getElementById("top-search").value = "";
   renderAll();
 }
 function renderView() {
-  if (view === "tree") renderTree(); else if (view === "lan") renderLan(); else renderMap();
+  if (view === "tree") renderTree(); else if (view === "lan") renderLan(); else if (view === "inv") renderInv(); else renderMap();
 }
 function renderAll() { renderViewbar(); renderView(); renderPanel(); paintLive(); }
 
@@ -1612,6 +1646,182 @@ function renderLan() {
   }).join("") + `<div class="tree-pad"></div>`);
 }
 
+/* ============================================================ inventory */
+// Everything known in one list: devices the LAN scan found, hosts behind the
+// tunnels, and items written by hand. Nothing here needs a tunnel. A discovered
+// entry can carry details of its own (kind, place, note); they are saved under
+// its ref and stay in the list when the thing itself is gone.
+let inventory = [];              // saved items, see web/inventory.go
+let invSrc = "all", invKind = "", invGroup = ["where", "kind", "place", "none"].includes(stored("tf.invGroup")) ? stored("tf.invGroup") : "where";
+const KINDS = {
+  server: ["Server", "server"], computer: ["Computer", "monitor"], network: ["Network device", "router"], storage: ["Storage", "hard-drive"],
+  database: ["Database", "database"], web: ["Web service", "globe"], printer: ["Printer", "printer"], camera: ["Camera", "camera"],
+  phone: ["Phone", "smartphone"], tv: ["TV", "tv"], device: ["Small device", "cpu"], other: ["Other", "circle-help"],
+};
+const kindOf = (k) => (Object.prototype.hasOwnProperty.call(KINDS, k) ? k : "other");
+const kindByIcon = (ic) => (ic === "laptop" ? "computer" : Object.keys(KINDS).find((k) => KINDS[k][1] === ic) || "other");
+const hostRef = (t, h) => `host|${t.id}|${h}`;
+const devRef = (d) => `dev|${deviceKey(d)}`;
+const savedFor = (ref) => inventory.find((x) => x.ref === ref) || null;
+
+function invEntries() {
+  const out = [], seen = new Set(), lan = new Set();
+  const add = (e, guess) => {
+    const it = e.ref ? savedFor(e.ref) : e.item;
+    if (e.ref) seen.add(e.ref);
+    out.push(Object.assign(e, { item: it, key: e.ref || it.id, kind: it && it.kind ? kindOf(it.kind) : guess, guessed: !(it && it.kind), place: (it && it.place) || "", note: (it && it.note) || "" }));
+  };
+  lanDevices().forEach(({ d, i }) => {
+    lan.add(d.ip);
+    add({ src: "lan", ref: devRef(d), d, i, name: d.name || d.host || "", addr: d.ip, mac: d.mac || "", tags: d.tags || [], where: "LAN " + i.name }, kindByIcon(deviceKind(d, i)[0]));
+  });
+  tunnels.forEach((t) => hostsOf(t).forEach((h) => {
+    if (t.type === "local") { if (lan.has(h)) return; lan.add(h); }   // a relay reaches the same address the LAN list shows
+    const ports = t.forwards.filter((f) => hostOf(f.remote) === h).map((f) => ({ port: +portOf(f.remote) }));
+    const name = own(t.hostNotes, h) || "", tags = own(t.hostTags, h) || [];
+    add({ src: "tun", ref: hostRef(t, h), t, h, name, addr: h, mac: "", tags, where: t.type === "local" ? "Local relays" : t.id }, kindByIcon(deviceKind({ ip: h, name, tags, ports })[0]));
+  }));
+  // written by hand, or details whose host or device is not there (any more)
+  inventory.forEach((it) => {
+    if (it.ref && seen.has(it.ref)) return;
+    out.push({ src: it.ref ? "gone" : "own", item: it, key: it.id, gone: !!it.ref, name: it.name || "", addr: it.address || "", mac: "", tags: it.tags || [], kind: kindOf(it.kind), guessed: false, place: it.place || "", note: it.note || "",
+      where: it.ref ? "Not seen any more" : "Added by hand" });
+  });
+  return out;
+}
+const invPorts = (e) => (e.src === "tun" ? e.t.forwards.filter((f) => hostOf(f.remote) === e.h).map((f) => `${f.service || ""} ${portOf(f.remote)} ${localPort(f)} ${f.note || ""}`) : e.src === "lan" ? (e.d.ports || []).map((p) => `${p.service || ""} ${p.port}`) : []);
+const invHit = (e) => !query || hit(e.name, e.addr, e.mac, e.where, e.place, e.note, KINDS[e.kind][0], ...e.tags, ...invPorts(e));
+const invShown = (all) => all.filter((e) => (invSrc === "all" || e.src === invSrc) && (!invKind || e.kind === invKind) && invHit(e));
+const byAddr = (a, b) => (ipToInt(a.addr) === null) - (ipToInt(b.addr) === null) || ipToInt(a.addr) - ipToInt(b.addr) || (a.name || a.addr).localeCompare(b.name || b.addr);
+
+function invBar() {
+  const all = invEntries(), n = (s) => all.filter((e) => e.src === s).length, kinds = {};
+  all.forEach((e) => { kinds[e.kind] = (kinds[e.kind] || 0) + 1; });
+  if (invKind && !kinds[invKind]) invKind = "";
+  return `<div class="seg" role="group" aria-label="Source">${segBtn("invsrc", "all", invSrc, "All", all.length)}${segBtn("invsrc", "lan", invSrc, "LAN", n("lan"))}${segBtn("invsrc", "tun", invSrc, "Behind tunnels", n("tun"))}${segBtn("invsrc", "own", invSrc, "By hand", n("own"))}</div>` +
+    `<div class="vb-scroll">${Object.keys(KINDS).filter((k) => kinds[k]).map((k) => `<button class="chip${invKind === k ? " on" : ""}" data-act="invkind" data-v="${k}" data-fk="invkind|${k}" aria-pressed="${invKind === k}">${KINDS[k][0]}<span class="n">${kinds[k]}</span></button>`).join("")}</div>` +
+    `<select class="vb-select" id="inv-group" aria-label="Group the list">${[["where", "Group by source"], ["kind", "Group by kind"], ["place", "Group by place"], ["none", "One list"]].map(([k, l]) => `<option value="${k}"${invGroup === k ? " selected" : ""}>${l}</option>`).join("")}</select>` +
+    `<button class="btn sm quiet" data-act="invcsv" title="Save the listed entries as a CSV file">${icon("download")}CSV</button>` +
+    `<button class="btn sm primary" data-act="invadd">${icon("plus")}Add item</button>`;
+}
+function invRow(e) {
+  const saved = e.src === "own" || e.gone;
+  const isOn = saved ? sel.kind === "item" && sel.id === e.item.id : e.src === "lan" ? sel.kind === "device" && sel.ip === e.addr : isSel("host", e.t.id, "host", e.h);
+  const at = saved ? `data-act="item" data-id="${esc(e.item.id)}"` : e.src === "lan" ? `data-act="dev" data-ip="${esc(e.addr)}"` : `data-act="selhost" data-tun="${esc(e.t.id)}" data-host="${esc(e.h)}"`;
+  const chips = e.src === "tun" ? e.t.forwards.filter((f) => hostOf(f.remote) === e.h).map((f) => portChip(e.t, f)) : e.src === "lan" ? (e.d.ports || []).map((p) => lanPortChip(e.d, p)) : [];
+  const sub = [invGroup === "where" ? "" : esc(e.where), ...e.tags.map((x) => "#" + hl(x))].filter(Boolean).join(" ");
+  return `<div class="inv${isOn ? " sel" : ""}${e.gone ? " gone" : ""}" ${at}><span class="dk" title="${KINDS[e.kind][0]}${e.guessed ? " (a guess from its ports and name)" : ""}">${icon(KINDS[e.kind][1])}</span>` +
+    `<button class="dn" data-fk="i|${esc(e.key)}"><b>${e.name ? hl(e.name) : "No name"}</b>${sub ? `<span>${sub}</span>` : ""}</button>` +
+    `<span class="dip">${hl(e.addr)}</span><span class="ipl">${invGroup === "place" ? "" : hl(e.place)}</span>` +
+    `<div class="ports">${chips.slice(0, 4).join("")}${chips.length > 4 ? `<span class="more">and ${chips.length - 4} more</span>` : ""}</div><span class="ino" title="${esc(e.note)}">${hl(e.note.split("\n")[0])}</span></div>`;
+}
+function renderInv() {
+  const el = document.getElementById("inv-wrap"), all = invEntries(), list = invShown(all);
+  if (invError && !all.length) { setHTML(el, `<div class="empty"><h2>The inventory cannot be read</h2><p>${esc(invError)}</p></div>`); return; }
+  if (!all.length) {
+    setHTML(el, `<div class="empty"><h2>Nothing in the inventory yet</h2><p>Write down any machine or device, no tunnel needed. Hosts behind your tunnels and devices found by LAN discovery are listed here by themselves.</p><button class="btn primary" data-act="invadd">${icon("plus")}Add the first item</button></div>`);
+    return;
+  }
+  if (!list.length) { setHTML(el, `<div class="empty"><h2>Nothing matches</h2><p>No entry fits the search and the filters.</p><button class="btn" data-act="clear">Clear search and filters</button></div>`); return; }
+  const title = { where: (e) => e.where, kind: (e) => KINDS[e.kind][0], place: (e) => e.place || "No place", none: () => "" }[invGroup], groups = new Map();
+  list.forEach((e) => { const k = title(e); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); });
+  const names = [...groups.keys()];
+  if (invGroup === "where") {   // own items first, what is gone last; the rest as discovered
+    const rank = (k) => (k === "Added by hand" ? 0 : k === "Not seen any more" ? 2 : 1);
+    names.sort((a, b) => rank(a) - rank(b));
+  } else names.sort((a, b) => (a === "No place") - (b === "No place") || a.localeCompare(b));
+  setHTML(el, (invError ? `<div class="inv-err">${esc(invError)}</div>` : "") + `<div class="inv-head"><span></span><span>Name</span><span>Address</span><span>${invGroup === "place" ? "" : "Place"}</span><span>Ports</span><span>Note</span></div>` + names.map((k) => {
+    const es = groups.get(k).sort(byAddr);
+    return `<section class="inv-g">${k ? `<h2>${esc(k)} <span class="n">${es.length}</span></h2>` : ""}${es.map(invRow).join("")}</section>`;
+  }).join("") + `<div class="tree-pad"></div>`);
+}
+
+/* ---- details in the side panel ---- */
+const noteHTML = (s) => `<p class="inote">${esc(s)}</p>`;
+// the "Inventory" part of a host's or device's panel
+function invSection(ref, guess) {
+  const it = savedFor(ref) || {}, k = it.kind ? KINDS[kindOf(it.kind)][0] : "";
+  return sec("Inventory", undefined, `<button class="edit" data-act="invedit" data-ref="${esc(ref)}" title="Edit kind, place and note" aria-label="Edit kind, place and note">${icon("pencil")}</button>`) +
+    kv([["Kind", k || `${KINDS[guess][0]}, a guess`], ["Place", esc(it.place)]]) + (it.note ? noteHTML(it.note) : "");
+}
+function renderItem(id) {
+  const it = inventory.find((x) => x.id === id);
+  if (!it) return renderInvPanel();
+  const k = KINDS[kindOf(it.kind)], from = it.ref ? it.ref.split("|") : null, uri = /^https?:\/\/\S+$/i.test(it.address || "") ? it.address : null;
+  return `<div class="p-top"><span class="ttype ssh">${icon(k[1])}</span><div><h1>${esc(it.name || it.address || "No name")}</h1>${it.address && it.name ? `<p class="p-sub mono">${esc(it.address)}</p>` : ""}</div>${closeBtn()}</div>` +
+    (from ? `<p class="p-help" style="margin-top:12px">${from[0] === "host" ? `This host was behind the tunnel <b>${esc(from[1])}</b>, which does not list it any more.` : "The last scan did not find this device."} Its details are kept until you remove them.</p>` : "") +
+    `<div class="p-acts">${from ? "" : `<button class="btn" data-act="invedit" data-id="${esc(it.id)}">${icon("pencil")}Edit</button>`}${it.address ? `<button class="btn" data-act="copyaddr" data-id="${esc(it.id)}">${icon("copy")}Copy address</button>` : ""}${uri ? `<button class="btn" data-act="openaddr" data-id="${esc(it.id)}">${icon("external-link")}Open</button>` : ""}<button class="btn danger" data-act="invdel" data-id="${esc(it.id)}">${icon("trash-2")}Remove</button></div>` +
+    sec("Details") + kv([["Kind", k[0]], ["Place", esc(it.place)]]) + (it.note ? noteHTML(it.note) : "") + sec("Tags") + tagList(it.tags);
+}
+function renderInvPanel() {
+  const all = invEntries(), n = (f) => all.filter(f).length, places = [...new Set(all.map((e) => e.place).filter(Boolean))].sort();
+  return `<div class="p-top"><span class="ttype ssh">${icon("clipboard-list")}</span><div><h1>Inventory</h1><p class="p-sub">Every machine and device you know, with or without a tunnel</p></div>${closeBtn()}</div>` +
+    `<div class="p-acts"><button class="btn primary" data-act="invadd">${icon("plus")}Add item</button></div>` +
+    sec("Summary") + kv([["Entries", String(all.length)], ["Found on the LAN", String(n((e) => e.src === "lan"))], ["Behind tunnels", String(n((e) => e.src === "tun"))], ["Added by hand", String(n((e) => e.src === "own"))], ["Not seen any more", n((e) => e.gone) ? String(n((e) => e.gone)) : ""], ["Without a name", String(n((e) => !e.name))]]) +
+    (places.length ? sec("Places", places.length) + `<div class="box">${places.map((p) => `<button class="phost" style="background:none" data-act="invplace" data-v="${esc(p)}"><b>${esc(p)}</b><span class="ip">${n((e) => e.place === p)}</span></button>`).join("")}</div>` : "") +
+    `<p class="p-help">Click an entry to add a kind, a place and a note to it. The file is inventory.json in the t-forward config folder; it is plain text, so keep passwords out of it.</p>`;
+}
+
+/* ---- editing ---- */
+let invError = "";
+async function pullInventory() {
+  try {
+    const r = await fetch(withTok("/inventory"), { headers: authHeaders() });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) applyInventory(j); else if (r.status === 500) { invError = j.error || "inventory.json cannot be read"; if (view === "inv") renderView(); }
+  } catch (e) { /* offline; SSE delivers the next change */ }
+}
+function applyInventory(d) {
+  inventory = (d && d.items) || []; invError = "";
+  if (view === "inv") { renderViewbar(); renderInv(); }
+  renderPanel();
+}
+const saveItem = async (item) => { const ok = await action("/inventory", { item }, "Saved"); if (ok) await pullInventory(); return ok; };
+const splitTags = (s) => s.split(/\s+/).filter(Boolean);
+async function editItem(id, ref) {
+  const e = ref ? invEntries().find((x) => x.ref === ref) : null, it = (ref ? savedFor(ref) : inventory.find((x) => x.id === id)) || {};
+  if (ref && !e) return;
+  const v = await ask({
+    title: ref ? `Details of ${e.name || e.addr}` : id ? "Edit item" : "Add to the inventory",
+    text: "Plain text on the machine that runs the panel. Do not write passwords here.",
+    fields: [
+      ...(ref ? [] : [["name", "Name", it.name], ["address", "Address", it.address, { placeholder: "IP, host name or link" }]]),
+      ["kind", "Kind", it.kind || "", { options: [["", ref ? `Guess (${KINDS[e.kind][0].toLowerCase()})` : "Not set"], ...Object.entries(KINDS).map(([k, x]) => [k, x[0]])] }],
+      ["place", "Place", it.place, { list: [...new Set(inventory.map((x) => x.place).filter(Boolean))].sort(), placeholder: "Rack, room, site" }],
+      ...(ref ? [] : [["tags", "Tags", (it.tags || []).join(" "), { placeholder: "Separated by spaces" }]]),
+      ["note", "Note", it.note, { area: true, placeholder: "Serial number, owner, what it is for" }],
+    ],
+    check: (x) => (ref || x.name.trim() || x.address.trim() ? "" : "Type a name or an address."),
+    ok: id || ref ? "Save" : "Add",
+  });
+  if (!v) return;
+  if (!ref) {
+    if (await saveItem({ id: it.id || "", name: v.name, address: v.address, kind: v.kind, place: v.place, tags: splitTags(v.tags), note: v.note }) && !id) toast(`Added ${v.name || v.address}`);
+    return;
+  }
+  // name, address and tags live with the tunnel or the device; the copy is what
+  // the list shows if that is ever gone
+  if (!v.kind && !v.place.trim() && !v.note.trim()) { if (it.id) removeItem(it.id); return; }
+  saveItem({ id: it.id || "", ref, name: e.name, address: e.addr, tags: e.tags, kind: v.kind, place: v.place, note: v.note });
+}
+async function removeItem(id, confirmIt) {
+  const it = inventory.find((x) => x.id === id); if (!it) return;
+  if (confirmIt && !await ask({ title: `Remove ${it.name || it.address}?`, text: "It is deleted from the inventory for everybody who uses this panel.", ok: "Remove", danger: true })) return;
+  if (await action("/inventory", { remove: id }, confirmIt ? "Removed" : "Saved")) { if (sel.kind === "item") { sel = { kind: "inv" }; openPanel(false); } await pullInventory(); }
+}
+// A cell that starts like a formula would run in a spreadsheet, and host names
+// come from the network, so such cells get a leading apostrophe.
+function csvCell(s) { s = String(s == null ? "" : s); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+function invCSV() {
+  const rows = invShown(invEntries()).sort((a, b) => a.where.localeCompare(b.where) || byAddr(a, b));
+  const csv = [["Name", "Address", "MAC", "Kind", "Place", "Source", "Ports", "Tags", "Note"], ...rows.map((e) => [e.name, e.addr, e.mac, KINDS[e.kind][0], e.place, e.where,
+    (e.src === "tun" ? [...new Set(e.t.forwards.filter((f) => hostOf(f.remote) === e.h).map((f) => portOf(f.remote)))] : e.src === "lan" ? (e.d.ports || []).map((p) => p.port) : []).join(" "), e.tags.join(" "), e.note])];
+  const a = document.createElement("a"), url = URL.createObjectURL(new Blob(["\ufeff" + csv.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }));
+  a.href = url; a.download = `inventory-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast(`Saved ${rows.length === 1 ? "1 entry" : rows.length + " entries"} as CSV`);
+}
+
 /* ============================================================ side panel */
 const panelEl = document.getElementById("panel");
 const editBtn = (what, title, extra) => `<button class="edit" data-act="edit" data-edit="${what}" ${extra || ""} title="${title}" aria-label="${title}">${icon("pencil")}</button>`;
@@ -1632,7 +1842,7 @@ function select(next, id) {
 
 function renderPanel() {
   const html = sel.kind === "you" ? renderYou() : sel.kind === "host" ? renderHost(sel.tun, sel.host) : sel.kind === "subnet" ? renderSubnet(sel.tun, sel.cidr)
-    : sel.kind === "device" ? renderDevice(sel.ip) : sel.kind === "lan" ? renderLanPanel() : renderTunnel();
+    : sel.kind === "device" ? renderDevice(sel.ip) : sel.kind === "lan" ? renderLanPanel() : sel.kind === "item" ? renderItem(sel.id) : sel.kind === "inv" ? renderInvPanel() : renderTunnel();
   if (setHTML(panelEl, html)) { bindChartHover(); paintLive(); }
 }
 
@@ -1691,13 +1901,17 @@ function renderHost(tunId, host) {
   const text = r === null ? (t.state === "on" ? "Not checked yet" : "Checked once the tunnel is up")
     : probe ? (r ? "Its forwards accept connections. Whether the service behind them answers is not checked." : "None of its forwards accepts connections.")
     : r ? "Answers through the tunnel" : "No answer through the tunnel";
+  // a relay's target is listed as the LAN device it is, so its details belong there
+  const lanDev = probe && t.type === "local" && lanDevices().find((x) => x.d.ip === host), entry = lanDev ? Object.assign({ ref: devRef(lanDev.d) }, lanDev) : null;
+  const guess = kindByIcon(deviceKind({ ip: host, name: name || "", tags: own(t.hostTags, host) || [], ports: t.forwards.filter((f) => hostOf(f.remote) === host).map((f) => ({ port: +portOf(f.remote) })) })[0]);
+  const details = invSection(entry ? entry.ref : hostRef(t, host), entry ? kindByIcon(deviceKind(entry.d, entry.i)[0]) : guess);
   return `<div class="p-top"><span class="ttype">${icon("server")}</span><div><h1>${esc(name || host)}${editBtn("hnote", "Edit the name")}</h1><p class="p-sub mono">${esc(host)}</p></div>${closeBtn()}</div>` +
-    `<div class="p-state"><span class="dot ${reachDot(r)}"></span><span>${text}</span></div>` + attention(t) +
+    `<div class="p-state"><span class="dot ${reachDot(r)}"></span><span>${text}</span></div>` + attention(t) + (view === "inv" ? details : "") +
     sec("Ports", t.forwards.filter((f) => hostOf(f.remote) === host).length) + `<div class="box">${t.forwards.filter((f) => hostOf(f.remote) === host).map((f) => portRow(t, f)).join("")}</div>` +
     sec("Tunnel") + `<div class="box"><button class="phost" style="border:0;border-radius:8px" data-act="seltun" data-tun="${esc(t.id)}">${typeIcon(t)}<b>${esc(tunTitle(t))}</b><span class="ip">${esc(STATE_TEXT[t.state] || t.state)}</span></button></div>` +
     `<div class="p-acts">${tunnelActions(t)}</div>` +
     (net ? sec("Network") + kv([["Network", `<button data-act="selnet" data-tun="${esc(t.id)}" data-cidr="${esc(net)}">${esc(net)}</button>`], ["Your address in the tunnel", esc(t.tunIP)]]) : "") +
-    sec("Tags", undefined, editBtn("htags", "Edit the tags")) + tagList(own(t.hostTags, host));
+    sec("Tags", undefined, editBtn("htags", "Edit the tags")) + tagList(own(t.hostTags, host)) + (view === "inv" ? "" : details);
 }
 
 function renderSubnet(tunId, cidr) {
@@ -1734,16 +1948,16 @@ function renderLanPanel() {
 function renderDevice(ip) {
   const x = lanDevices().find((e) => e.d.ip === ip);
   if (!x) return `<div class="p-top"><div><h1>${esc(ip)}</h1><p class="p-sub">Not in the last scan any more</p></div>${closeBtn()}</div>`;
-  const dev = x.d, i = x.i, ports = dev.ports || [], todo = ports.filter((p) => !isForwarded(dev.ip, p.port)), [ic, why] = deviceKind(dev, i);
+  const dev = x.d, i = x.i, ports = dev.ports || [], todo = ports.filter((p) => !isForwarded(dev.ip, p.port)), [ic, why] = deviceKind(dev, i), details = invSection(devRef(dev), kindByIcon(ic));
   return `<div class="p-top"><span class="ttype ssh" title="${why}">${icon(ic)}</span><div><h1>${esc(dev.name || dev.host || dev.ip)}${editBtn("dname", "Name this device")}</h1><p class="p-sub mono">${esc(dev.ip)}</p></div>${closeBtn()}</div>` +
     (todo.length > 1 ? `<div class="p-acts"><button class="btn primary" data-act="fwdall" data-ip="${esc(dev.ip)}">Forward all ${todo.length} ports</button></div>` : "") +
-    sec("Open ports", ports.length) + (ports.length ? `<div class="box">${ports.map((p) => {
+    (view === "inv" ? details : "") + sec("Open ports", ports.length) + (ports.length ? `<div class="box">${ports.map((p) => {
       const fw = forwardOf(dev.ip, p.port), on = fw && fw.t.state === "on", at = on ? `data-tun="${esc(fw.t.id)}" data-i="${fw.t.forwards.indexOf(fw.f)}"` : "", uri = on ? connURI(fw.f) : null;
       return `<div class="prow"><span class="dot ${on ? "ok" : ""}"></span><div class="pm"><div class="l1"><span>${esc(p.service || "port")}</span></div><div class="l2">${on ? `${esc(fw.f.local)} <i>→</i> ` : ""}:${esc(String(p.port))}</div></div>` +
         (on ? (uri ? `<button class="btn sm icon" data-act="open" ${at} title="Open ${esc(uri)}" aria-label="Open ${esc(uri)}">${icon("external-link")}</button>` : "") + `<button class="btn sm icon" data-act="copy" ${at} title="Copy ${esc(connString(fw.f))}" aria-label="Copy">${icon("copy")}</button><button class="btn sm icon" data-act="down" data-tun="${esc(fw.t.id)}" title="Stop forwarding" aria-label="Stop forwarding">${icon("power")}</button>`
           : `<button class="btn sm" data-act="fwd" data-ip="${esc(dev.ip)}" data-fwd="${esc(String(p.port))}">Forward</button>`) + `</div>`;
     }).join("")}</div>` : `<p class="p-help">None found.</p>`) +
-    sec("Tags", undefined, editBtn("dtags", "Tag this device")) + tagList(dev.tags) +
+    sec("Tags", undefined, editBtn("dtags", "Tag this device")) + tagList(dev.tags) + (view === "inv" ? "" : details) +
     sec("Details") + kv([["Host name", esc(dev.host)], ["MAC", esc(dev.mac)], ["Network", `${esc(i.name)} ${esc(i.cidr || "")}`]]) +
     `<p class="p-help">Name and tags are kept for <code>${esc(deviceKey(dev))}</code>${dev.mac ? ", so they survive an address change." : ". No MAC was seen, so they are lost when the address changes."}</p>`;
 }
@@ -1995,7 +2209,8 @@ function openURI(uri) {
 }
 
 /* ---- one dialog for every question: text input, confirmation, or a page ---- */
-// Resolves to the typed text (input), true (confirm) or null (dismissed).
+// Resolves to the typed text (input), the values of the fields, true (confirm)
+// or null (dismissed). A field is [key, label, value, {options|list|area|placeholder}].
 const askEl = document.getElementById("ask");
 function ask(o) {
   return new Promise((done) => {
@@ -2009,17 +2224,33 @@ function ask(o) {
       input = mk("input"); input.value = o.value; input.placeholder = o.placeholder || ""; input.setAttribute("aria-label", o.title);
       form.append(input);
     }
+    const ctl = {}, err = mk("p", "ask-err");
+    (o.fields || []).forEach(([k, label, value, x = {}], n) => {
+      const row = mk("label", "ask-f"), c = mk(x.options ? "select" : x.area ? "textarea" : "input");
+      if (x.options) x.options.forEach(([v, text]) => { const op = mk("option", "", text); op.value = v; c.append(op); });
+      if (x.list) { const dl = mk("datalist"); dl.id = "ask-list-" + k; x.list.forEach((v) => { const op = mk("option"); op.value = v; dl.append(op); }); row.append(dl); c.setAttribute("list", dl.id); }
+      c.value = value || ""; if (x.placeholder) c.placeholder = x.placeholder;
+      ctl[k] = c; if (!n) input = c;
+      row.append(mk("span", "", label), c); form.append(row);
+    });
+    if (o.fields) form.append(err);
     if (o.body) form.append(o.body(mk));
     if (o.cancel !== false) { const c = mk("button", "btn", "Cancel"); c.type = "button"; c.onclick = () => askEl.close(); acts.append(c); }
     const ok = mk("button", "btn " + (o.danger ? "solid-danger" : "primary"), o.ok || "Save");
     acts.append(ok); form.append(acts);
-    form.onsubmit = () => { val = input ? input.value : true; };
+    form.onsubmit = (e) => {
+      if (!o.fields) { val = input ? input.value : true; return; }
+      const v = {}; Object.keys(ctl).forEach((k) => { v[k] = ctl[k].value; });
+      err.textContent = (o.check && o.check(v)) || "";
+      if (err.textContent) { e.preventDefault(); input.focus(); return; }
+      val = v;
+    };
     askEl.className = "ask" + (o.body ? " wide" : "");
     askEl.replaceChildren(form);
     askEl.onclose = () => done(val);
     askEl.onclick = (e) => { if (e.target === askEl) askEl.close(); };   // the backdrop
     askEl.showModal();
-    if (input) { input.focus(); input.select(); } else ok.focus();
+    if (input) { input.focus(); if (input.select) input.select(); } else ok.focus();
   });
 }
 const askTags = async (title, cur) => { const v = await ask({ title, text: "Separate tags with spaces.", value: (cur || []).join(" ") }); return v === null ? null : v.split(/\s+/).filter(Boolean); };
@@ -2148,6 +2379,7 @@ async function action(path, body, okMsg) {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok !== false) { if (okMsg !== null) toast(okMsg || "Done"); return true; }
+    if (r.status === 403 && j.needPin) { toast("Locked. Enter the admin PIN, then try again."); adminUnlocked = false; openSettings(); return false; }
     toast("Failed: " + (j.error || r.status));
     return false;
   } catch (e) {
@@ -2330,7 +2562,7 @@ async function pullScan() {
 function applyScan(d) {
   scan = d || scan;
   scan.interfaces = scan.interfaces || [];
-  if (view === "lan") { renderViewbar(); renderLan(); renderPanel(); }
+  if (view === "lan" || view === "inv") { renderViewbar(); renderView(); renderPanel(); }
   else renderView();   // device names label the relays made from a scan
 }
 async function actRescan(iface) {
@@ -2389,15 +2621,16 @@ async function actEdit(what, el) {
 }
 
 /* ---- views ---- */
-const PLACEHOLDER = { map: "Search tunnels, hosts, ports", tree: "Search tunnels, hosts, ports", lan: "Search devices, ports, MACs" };
+const PLACEHOLDER = { map: "Search tunnels, hosts, ports", tree: "Search tunnels, hosts, ports", lan: "Search devices, ports, MACs", inv: "Search names, addresses, places, notes" };
 function setView(v) {
   view = v;
   store("tf.view", v);
-  ["map", "tree", "lan"].forEach((k) => { document.getElementById(k + "-wrap").hidden = k !== v; });
+  ["map", "tree", "lan", "inv"].forEach((k) => { document.getElementById(k + "-wrap").hidden = k !== v; });
   document.getElementById("top-search").placeholder = PLACEHOLDER[v];
   if (v !== "map") arranging = false;
   if (v === "lan") { if (sel.kind !== "device") sel = { kind: "lan" }; }
-  else if (sel.kind === "device" || sel.kind === "lan") sel = { kind: "tunnel" };
+  else if (v === "inv") { if (!["host", "device", "item"].includes(sel.kind)) sel = { kind: "inv" }; }
+  else if (["device", "lan", "item", "inv"].includes(sel.kind)) sel = { kind: "tunnel" };
   openPanel(false);
   renderAll();
 }
@@ -2417,7 +2650,7 @@ document.addEventListener("click", (e) => {
     case "tag": activeTag = activeTag === d.v ? null : d.v; renderAll(); break;
     case "clear": clearFilters(); break;
     case "you": select({ kind: "you" }); break;
-    case "seltun": if (t) { if (view === "lan") setView("map"); select({ kind: "tunnel" }, t.id); } break;
+    case "seltun": if (t) { if (view === "lan" || view === "inv") setView("map"); select({ kind: "tunnel" }, t.id); } break;
     case "selhost": if (t) select({ kind: "host", tun: t.id, host: d.host }, t.id); break;
     case "selnet": if (t) select({ kind: "subnet", tun: t.id, cidr: d.cidr }, t.id); break;
     case "toggle": { const r = el.closest("[data-key]"); if (r) treeSet(r.dataset.key, r.getAttribute("aria-expanded") !== "true"); break; }
@@ -2438,6 +2671,16 @@ document.addEventListener("click", (e) => {
     case "laniface": lanIface = d.v; renderAll(); break;
     case "lanonly": lanOnly = d.v; renderAll(); break;
     case "lanport": lanPort = lanPort === d.port ? "" : d.port; renderAll(); break;
+    case "item": select({ kind: "item", id: d.id }); break;
+    case "invsrc": invSrc = d.v; renderAll(); break;
+    case "invkind": invKind = invKind === d.v ? "" : d.v; renderAll(); break;
+    case "invplace": invGroup = "place"; clearFilters(); document.getElementById("top-search").value = d.v; query = d.v.toLowerCase(); renderAll(); break;
+    case "invadd": editItem("", ""); break;
+    case "invedit": editItem(d.id, d.ref); break;
+    case "invdel": removeItem(d.id, true); break;
+    case "invcsv": invCSV(); break;
+    case "copyaddr": { const x = inventory.find((y) => y.id === d.id); if (x) copyText(x.address); break; }
+    case "openaddr": { const x = inventory.find((y) => y.id === d.id); if (x && /^https?:\/\/\S+$/i.test(x.address)) openURI(x.address); break; }
     case "closepanel": openPanel(false); break;
     case "settings": openSettings(); break;
     case "downall": actDownAll(); break;
@@ -2455,7 +2698,7 @@ document.addEventListener("submit", (e) => {
   const fm = e.target.closest(".codeform");
   if (fm) { e.preventDefault(); actCode(fm.dataset.tun, fm.querySelector("input")); }
 });
-document.addEventListener("change", (e) => { if (e.target.id === "lan-sort") { lanSort = e.target.value; renderAll(); } });
+document.addEventListener("change", (e) => { if (e.target.id === "lan-sort") { lanSort = e.target.value; renderAll(); } else if (e.target.id === "inv-group") { invGroup = e.target.value; store("tf.invGroup", invGroup); renderAll(); } });
 document.addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !askEl.open) { e.preventDefault(); document.getElementById("top-search").select(); }
@@ -2510,6 +2753,7 @@ function applyState(list) {
     const t = tunnelById(sel.tun);
     if (!t || !hostsOf(t).includes(sel.host)) sel = { kind: "tunnel" };
   }
+  if (view === "inv" && sel.kind === "tunnel") sel = { kind: "inv" };
   renderAll();
 }
 function applyStat(s) {
@@ -2634,6 +2878,7 @@ function connectSSE() {
   on("netinfo", forTun((t, d) => { t.tunIP = d.ip || ""; t.tunSubnet = d.subnet || ""; t.hostSubnets = d.hostSubnets || {}; }));
   on("waiting", (d) => { const t = tunnelById(d.tun); if (t && t.state !== "waiting") { t.state = "waiting"; renderAll(); } });
   on("scan", applyScan);
+  on("inventory", applyInventory);
 }
 
 /* ================================================================= start */
@@ -2644,8 +2889,8 @@ setHTML(document.getElementById("search-ic"), icon("search"));
   q.addEventListener("keydown", (e) => { if (e.key === "Escape") { q.value = ""; query = ""; renderAll(); q.blur(); } });
 })();
 new ResizeObserver(() => { if (view === "map") renderMap(); }).observe(mapScroll);
-// restore the last-used view (Map / Tree / LAN) for this client
-setView(["map", "tree", "lan"].includes(stored("tf.view")) ? stored("tf.view") : "map");
+// restore the last-used view for this client
+setView(["map", "tree", "lan", "inv"].includes(stored("tf.view")) ? stored("tf.view") : "map");
 renderEvents(); renderConn();
 setInterval(() => { rollHist(); renderConn(); }, 1000);
 // shared hand-arranged layout from the server (source of truth across machines);
@@ -2668,6 +2913,7 @@ pullEvlog();   // seed the console with recent history (SSE has no replay)
 // same gate for the console: a dead SSE stream also delivers no state frames
 setInterval(() => { if (Date.now() - lastStreamAt > 8000) pullEvlog(); }, 4000);
 pullScan();    // the last discovery snapshot (SSE only pushes on change)
+pullInventory();
 </script>
 </body>
 </html>

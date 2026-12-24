@@ -102,11 +102,13 @@ Hardening flags:
 - `stat`    — per-tunnel throughput (docker stats net I/O deltas, bytes/s)
 - `event`   — classified log lines (conn / tunnel / auth / error)
 - `waiting` — a tunnel is blocking on a TOTP code
+- `inventory` — the whole inventory, after every change
 
 ## Actions
 
 `POST /up {name}` · `POST /down {name|all}` · `POST /code {name,code}` ·
-`POST /totp/<name> {code}` (the no-secret TOTP webhook).
+`POST /totp/<name> {code}` (the no-secret TOTP webhook) ·
+`POST /inventory {item}` or `{remove: id}` (needs the admin PIN once one is set).
 
 ## TOTP without a secret
 

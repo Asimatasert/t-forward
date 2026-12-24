@@ -16,7 +16,7 @@ an optional live web panel that maps your tunnels and even discovers your LAN.
 
 <sub>The web panel's **Map** (all data shown is synthetic). Click a port to copy a ready-made connection string.</sub>
 
-The panel has two more views:
+The panel has three more views:
 
 ![t-forward Tree view: tunnels, networks, hosts and ports as an outline with aligned columns, and a detail pane](docs/tree-view.png)
 
@@ -25,6 +25,10 @@ The panel has two more views:
 ![t-forward LAN view: an address map per network interface and the list of discovered devices with their open ports](docs/lan-view.png)
 
 <sub>**LAN**: optional `nmap` discovery, with an address map per interface and every device's open ports; click a port to forward it (all data synthetic).</sub>
+
+![t-forward Inventory view: devices found on the LAN, hosts behind tunnels and items added by hand in one list with kind, place and note](docs/inventory-view.png)
+
+<sub>**Inventory**: everything you know in one list, with or without a tunnel (all data synthetic).</sub>
 
 
 One tool, three tunnel types:
@@ -316,8 +320,8 @@ VPN, SSH, and local tunnels can be started and stopped from their tunnel or
 host detail panels, including SSH tunnels nested under a jump host. Host actions
 control the whole tunnel; **Tunnel details** opens its status and connection view.
 
-The panel has three views on one screen. They share the search box (`/` focuses
-it), which finds tunnels, hosts, IPs, ports, tags and devices, and the detail
+The panel has four views. They share the search box (`/` focuses
+it), which finds tunnels, hosts, IPs, ports, tags, places and notes, and the detail
 pane on the right (a drawer on small screens).
 
 **Map**: this machine, its tunnels, and behind each tunnel the networks with
@@ -364,6 +368,22 @@ Redis via `redis-cli`). Features:
 - one-click **forward** of any discovered open port to localhost (spins up an
   `any`-port `local` relay), per-port or all-at-once;
 - per-adapter rescan that updates one interface in place.
+
+**Inventory**: a list of every machine and device you know. It needs no tunnel,
+so the panel is also useful as nothing but an inventory.
+- LAN devices and the hosts behind your tunnels are listed by themselves; add
+  anything else by hand: a switch, a disk in a drawer, a web page;
+- every entry can have a kind, a place (rack, room, site) and a note; the kind of
+  a discovered entry is guessed from its ports and name until you set it;
+- an entry with details stays in the list, marked "Not seen any more", when its
+  tunnel is deleted or a scan does not find it;
+- filter by source and kind, group by source, kind or place, save the list as CSV.
+
+Items are stored in `inventory.json` next to `conf.d/` (mode `600`, readable JSON;
+an item you type in by hand needs no `id`). Changes need the admin PIN once one is
+set. **It is plain text: do not keep passwords in it.** There is no field for them
+on purpose. `GET /inventory` returns the list, `POST /inventory` takes
+`{"item": {…}}` to add or replace and `{"remove": "<id>"}` to delete.
 
 ## Architecture
 

@@ -39,7 +39,7 @@ type Actions struct {
 	tfPath  string // path to the t-forward CLI
 
 	// mu serializes the persisted read-modify-write blobs owned by Actions
-	// (settings.json, panel-layout.json) so concurrent POSTs can't interleave.
+	// (settings.json, panel-layout.json, inventory.json) so concurrent POSTs can't interleave.
 	mu sync.Mutex
 
 	// gate holds admin sessions and the failed-PIN lockout (see admin.go).
