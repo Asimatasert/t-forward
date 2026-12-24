@@ -98,19 +98,39 @@ auth_rejected() {
 # that can log in again without the password or the code while it is valid.
 # Every key=value whose key names a cookie, token, secret or password (or is
 # AnyConnect's session cookie, webvpn) keeps its key and loses its value.
-# Plain bash, one line at a time: an awk in a pipe may read ahead in blocks, and
-# the wait loops below must see "Login failed" / "Password:" as soon as it is
-# printed. The strings those loops grep for carry no such value.
+# mask_secrets sets MASKED to its argument with those values masked. LC_ALL=C:
+# the regex then works on bytes, so a byte that is not valid UTF-8 in the line
+# cannot make musl's matcher skip it.
+mask_secrets() {
+    local LC_ALL=C s=$1 m re='[A-Za-z0-9_.-]*([Cc][Oo][Oo][Kk][Ii][Ee]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww]|[Ww][Ee][Bb][Vv][Pp][Nn])[A-Za-z0-9_.-]*=[^][:space:]&;,"]+'
+    MASKED=""
+    while [[ $s =~ $re ]]; do
+        m=${BASH_REMATCH[0]}
+        MASKED+="${s%%"$m"*}${m%%=*}=<redacted>"
+        s=${s#*"$m"}
+    done
+    MASKED+=$s
+}
+
+# The filter itself: plain bash (an awk in a pipe may read ahead in blocks), and
+# it never holds output back. A complete line goes on with its newline. Text
+# that has no newline yet goes on as it is once nothing more arrived for 0.2 s:
+# openconnect prints a re-asked "Password: " without one and waits on stdin, and
+# the wait loops below must see it at once (auth_rejected). openconnect writes a
+# line in one go, so only such a prompt stops in the middle of a line.
 redact_secrets() {
-    local line out m re='[A-Za-z0-9_.-]*([Cc][Oo][Oo][Kk][Ii][Ee]|[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww]|[Ww][Ee][Bb][Vv][Pp][Nn])[A-Za-z0-9_.-]*=[^][:space:]&;,"]+'
-    while IFS= read -r line || [ -n "$line" ]; do
-        out=""
-        while [[ $line =~ $re ]]; do
-            m=${BASH_REMATCH[0]}
-            out+="${line%%"$m"*}${m%%=*}=<redacted>"
-            line=${line#*"$m"}
-        done
-        printf '%s\n' "$out$line"
+    local line rc MASKED
+    while :; do
+        line=""
+        IFS= read -r -t 0.2 line; rc=$?
+        if [ "$rc" -eq 0 ]; then
+            mask_secrets "$line"; printf '%s\n' "$MASKED"
+        elif [ "$rc" -gt 128 ]; then
+            [ -z "$line" ] || { mask_secrets "$line"; printf '%s' "$MASKED"; }
+        else
+            [ -z "$line" ] || { mask_secrets "$line"; printf '%s' "$MASKED"; }
+            break
+        fi
     done
 }
 
