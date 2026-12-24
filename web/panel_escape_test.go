@@ -89,7 +89,11 @@ func TestTEscPinnedInterpolations(t *testing.T) {
 		// map
 		"${hl(tunTitle(t))}", "${hl(tunSub(t))}", "tcard s-${esc(st)}", `data-host="${esc(h)}"`, "${hl(name || h)}",
 		`data-cidr="${esc(g.cidr)}"`, "${hl(g.cidr)}", "${hl(note)}", "you ${esc(t.tunIP)}", "<b>${hl(t.sshHost)}</b>",
-		"through ${esc(t.jump.tun)}", "${esc(c.proc || (c.ip === \"127.0.0.1\" ? \"localhost\" : c.ip))}",
+		"through ${esc(t.jump.tun)}", "[esc(c.proc || (c.ip === \"127.0.0.1\" ? \"localhost\" : c.ip)), ",
+		// folding: keys hold tunnel names, CIDRs and inventory group names
+		`data-act="fold" data-k="${esc(k)}" data-fk="f|${esc(k)}"`, `aria-label="Details of ${esc(what)}"`, "<span>${esc(label)}</span>",
+		`<button class="sum" data-act="fold" data-k="${esc(k)}"`, "· ${esc(tunTitle(k))} ",
+		`· Not answering: ${esc(bad.slice(0, 2).join(", "))}`, `data-k="${esc(netKey(t, g))}"`,
 		// tree
 		`data-fk="${esc(o.fk)}"`, `data-key="${esc(o.key)}"`, "through ${esc(t.jump.tun)} @ ${esc(t.jump.host)}",
 		`.map((x) => hl(x)).join(" → ")`, `hl(t.server || "")`, `${hl(f.service || "port " + portOf(f.remote))}`, "${hl(f.note)}",
@@ -99,7 +103,7 @@ func TestTEscPinnedInterpolations(t *testing.T) {
 		// inventory: rows, details, places
 		`data-id="${esc(e.item.id)}"`, "hl(e.name)", "${hl(e.addr)}", "hl(e.place)", `title="${esc(e.note)}"`,
 		`${hl(e.note.split("\n")[0])}`, `data-ref="${esc(ref)}"`, "${esc(it.name || it.address || \"No name\")}", `["Place", esc(it.place)]`,
-		`<p class="inote">${esc(s)}</p>`, "<b>${esc(from[1])}</b>", `data-v="${esc(p)}"><b>${esc(p)}</b>`, "<h2>${esc(k)} ", "${esc(invError)}",
+		`<p class="inote">${esc(s)}</p>`, "<b>${esc(from[1])}</b>", `data-v="${esc(p)}"><b>${esc(p)}</b>`, `<h2>${foldHead("i|" + k, k, es.length)}</h2>`, "${esc(invError)}",
 		// tunnel panel
 		"<h1>${esc(tunTitle(t))}</h1>", "<span>${esc(typeName(t))}</span>", "esc(t.tunSubnet)", "esc(t.server)", "esc(t.proto)",
 		"${esc(t.socks)}", "t-forward logs ${esc(t.id)}", ":${esc(portOf(f.remote))}", "hl(f.remote)", `${esc(live ? f.local : "port " + showLocal(f))}`,
