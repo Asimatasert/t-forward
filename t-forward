@@ -455,6 +455,14 @@ persist_trust() {
     fi
 }
 
+# Hand the verification code to the container through the auth dir. That dir is
+# writable from inside the container, so whatever already sits at the path is
+# removed and the file is created exclusively, never written through.
+write_code() { # AUTHDIR CODE
+    rm -f "$1/code" 2>/dev/null
+    ( set -C; printf '%s\n' "$2" >"$1/code" ) 2>/dev/null
+}
+
 remove_connection() {
     # container + its private network + any persistent auth dir (--restart mode)
     docker rm -f "$1" >/dev/null 2>&1
@@ -792,7 +800,8 @@ up_one() {
             fi
             code=$(ask "Verification code for '$name' (arrives via SMS/mail/Telegram): ")
             [ -n "$code" ] || { warn "empty code; aborting"; remove_connection "$cname"; rm -rf "$authdir"; return 1; }
-            printf '%s\n' "$code" >"$authdir/code"
+            write_code "$authdir" "$code" \
+                || { warn "could not hand the code to '$name'; aborting"; remove_connection "$cname"; rm -rf "$authdir"; return 1; }
             waited=0
         fi
         # in --no-prompt mode we already handed off; stop looping
@@ -925,7 +934,7 @@ cmd_code() {
         || die "'$n' is not awaiting a verification code"
     printf '%s' "$code" | grep -q '^[0-9A-Za-z]\{4,\}$' \
         || die "code looks invalid (expected >=4 alphanumeric chars)"
-    printf '%s\n' "$code" >"$authdir/code"
+    write_code "$authdir" "$code" || die "could not hand the code to '$n'"
     info "code delivered to '$n'"
     # brief confirmation that the tunnel came up
     local i=0
