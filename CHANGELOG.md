@@ -3,6 +3,13 @@
 Notable changes to t-forward. Notes for 0.9.3 and earlier are on the
 [releases page](https://github.com/Asimatasert/t-forward/releases).
 
+## 0.11.1 - 2026-12-25
+
+### Security
+
+- CLI: the ssh host keys of a tunnel are kept only when the file the container
+  leaves holds host keys and nothing else. (#96)
+
 ## 0.11.0 - 2026-12-24
 
 ### Added
