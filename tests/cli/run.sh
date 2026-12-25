@@ -620,6 +620,18 @@ TF_ENV=()
 tf up --ssh-host h.example --ssh-user u --password-file "$SB/pw" --name kh; rc 0
 snap_has '^known_hosts 660 h\.example ssh-ed25519 AAAAFAKE\|$'
 
+begin "a known_hosts file that holds anything but host keys is not stored"
+TF_ENV=("FAKE_DOCKER_KNOWN_HOSTS=h.example ssh-ed25519 AAAAFAKE
+some other text")
+tf up --ssh-host h.example --ssh-user u --password-file "$SB/pw" --name kh2; rc 0
+absent "$SB/cfg/known_hosts/kh2"; err_has "the ssh host keys for 'kh2' were not stored"
+tf down kh2
+TF_ENV=("FAKE_DOCKER_KNOWN_HOSTS=|1|c2FsdA==|aGFzaA== ssh-rsa AAAAB3+/=
+[h.example]:2222 ecdsa-sha2-nistp256 AAAAE2
+@cert-authority *.example sk-ssh-ed25519@openssh.com AAAAG comment")
+tf up --ssh-host h.example --ssh-user u --password-file "$SB/pw" --name kh3; rc 0
+exists "$SB/cfg/known_hosts/kh3"; check "all host key lines are kept" test "$(wc -l <"$SB/cfg/known_hosts/kh3")" -eq 3
+
 begin "ipsec: psk goes to the auth dir only; strongSwan env passed through"
 conf ipsec <<'EOF'
 vpn:
