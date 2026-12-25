@@ -436,7 +436,8 @@ write_private_file() {
 # host key file. Called only once the tunnel is up (a failed login must not
 # pin a host).
 persist_trust() {
-    local name=$1 authdir=$2 f pin
+    local name=$1 authdir=$2 f pin keys
+    local key_line='^ *(#.*|(@(cert-authority|revoked) +)?[^ #]+ +(ssh|ecdsa|sk-ssh|sk-ecdsa)-[a-z0-9@.-]+ +[A-Za-z0-9+/=]+( .*)?)?$'
     f="$authdir/learned_servercert"
     if [ -f "$f" ] && [ ! -L "$f" ]; then
         pin=$(head -n 1 "$f" 2>/dev/null)
@@ -450,8 +451,15 @@ persist_trust() {
     fi
     f="$authdir/known_hosts"
     if [ -s "$f" ] && [ ! -L "$f" ]; then
-        write_private_file "$(trust_file known_hosts "$name")" <"$f" \
-            || warn "could not store the ssh host keys for '$name'"
+        # The container can write to this dir: read the file once and store what
+        # was read only when every line of it is a host key (or a comment).
+        keys=$(head -c 1048576 "$f" 2>/dev/null | LC_ALL=C tr -d '\000')
+        if [ -z "$keys" ] || printf '%s\n' "$keys" | LC_ALL=C grep -Evq "$key_line"; then
+            warn "the ssh host keys for '$name' were not stored: the file holds something else"
+        else
+            printf '%s\n' "$keys" | write_private_file "$(trust_file known_hosts "$name")" \
+                || warn "could not store the ssh host keys for '$name'"
+        fi
     fi
 }
 
