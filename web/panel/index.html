@@ -231,8 +231,17 @@
   .cl .rates { margin-left: auto; min-width: 0; } .cl .rates i { display: inline-block; min-width: 84px; }
   .cl .tnote { margin: 0; } .cl .codeform { width: 210px; }
   .tcard.row { display: flex; align-items: center; padding-block: 5px; }
-  .tcard.row .th { flex: 0 0 218px; }
-  .tcard.row .cl { flex: 1; min-width: 0; margin: 0 0 0 62px; }
+  .tcard.row .th { flex: 0 0 218px; min-width: 0; }
+  /* a folded line has columns: name, counts, trouble, state and its buttons, rates, switch */
+  .tcard.row .cl { flex: 1; min-width: 0; margin: 0 0 0 62px; flex-wrap: nowrap; gap: 4px 12px; }
+  .tcard.row .sum { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 4px 14px; }
+  .tcard.row .sum .cnt { flex: 0 0 236px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tcard.row .sum .cnt ~ span { min-width: 0; } .tcard.row .sum .sep { display: none; }
+  .tcard.row .cl > .tnote, .tcard.row .cl > .tacts, .tcard.row .cl > .codeform { flex: none; }
+  .tcard.row .cl > .tnote { white-space: nowrap; }
+  .tcard.row .cl > .btn.icon { flex: none; margin-left: -4px; }
+  .sum .sep { font-style: normal; }
+  @media (max-width: 1100px) { .tcard.row .sum { flex-wrap: wrap; } .tcard.row .sum .cnt { flex-basis: auto; } }
   .frame.closed { padding-block: 5px; cursor: pointer; } .frame.closed:hover { border-color: var(--faint); } .frame.closed .fh { margin-block: 0; }
   .rates { font: 11px/15px var(--mono); font-variant-numeric: tabular-nums; color: var(--dim); text-align: right; white-space: nowrap; min-width: 82px; }
   .rates i { font-style: normal; display: block; min-height: 15px; }
@@ -1144,13 +1153,17 @@ function ridersOf(t, hosts, kids) {
 }
 // One line for what a folded box hides. Trouble inside it is never hidden.
 function foldSum(t, hosts, kids, nets) {
-  const fw = shownFwds(t).filter((f) => hosts.includes(hostOf(f.remote))), dead = (x, fs) => fs.filter((f) => portReach(x, f) === false).map((f) => `${fwdLabel(f)} ${showLocal(f)}`);
+  const fw = shownFwds(t).filter((f) => hosts.includes(hostOf(f.remote))), dead = (x, fs) => fs.filter((f) => portReach(x, f) === false).map((f) => `${f.service || "port " + portOf(f.remote)} ${showLocal(f)}`);
   const inner = ridersOf(t, hosts, kids), attn = inner.filter((k) => bucket(k) === "attn"), bad = [...dead(t, fw), ...inner.flatMap((k) => dead(k, k.forwards))];
-  return [nets > 1 ? plural(nets, "network") : "", plural(hosts.length, "host"), plural(fw.length, "port"), inner.length ? plural(inner.length, "tunnel") + " inside" : ""].filter(Boolean).join(", ") +
-    (bad.length ? ` <span class="bad">· Not answering: ${esc(bad.slice(0, 2).join(", "))}${bad.length > 2 ? ` and ${bad.length - 2} more` : ""}</span>` : "") + attn.map((k) => ` <span class="${k.state === "failed" ? "bad" : "warn"}">· ${esc(tunTitle(k))} ${k.state === "failed" ? "failed" : "needs a code"}</span>`).join("");
+  const cnt = [nets > 1 ? plural(nets, "network") : "", plural(hosts.length, "host"), plural(fw.length, "port"), inner.length ? plural(inner.length, "tunnel") + " inside" : ""].filter(Boolean).join(", ");
+  const sep = `<i class="sep">· </i>`;   // a column needs no separator, a sentence does
+  return `<span class="cnt" title="${cnt}">${cnt}</span>` +
+    (bad.length ? ` <span class="bad">${sep}Not answering: ${esc(bad.slice(0, 2).join(", "))}${bad.length > 2 ? ` and ${bad.length - 2} more` : ""}</span>` : "") + attn.map((k) => ` <span class="${k.state === "failed" ? "bad" : "warn"}">${sep}${esc(tunTitle(k))} ${k.state === "failed" ? "failed" : "needs a code"}</span>`).join("");
 }
 function tunnelCard(t, kids, attrs, row) {
-  const st = t.state, id = esc(t.id), hosts = hostsOf(t, shownFwds(t)), k = "t|" + t.id, closed = hosts.length > 0 && isFolded(k);
+  const st = t.state, id = esc(t.id), hosts = hostsOf(t, shownFwds(t)), k = "t|" + t.id, closed = hosts.length > 0 && isFolded(k), inRow = closed && row;
+  // in a folded line the switch ends the line, so that it sits in one column for every tunnel
+  const power = `<button class="btn sm quiet icon" data-act="down" data-tun="${id}" title="Disconnect" aria-label="Disconnect ${id}">${icon("power")}</button>`;
   const meta = [
     t.clients && st === "on" && t.clients.length ? plural(clientCount(t.clients), "client") : "",
     t.socks && st === "on" ? `SOCKS ${esc(portOf(t.socks))}` : "",
@@ -1158,11 +1171,12 @@ function tunnelCard(t, kids, attrs, row) {
   ].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
   return `<div class="${attrs ? "node " : ""}tcard s-${esc(st)}${isSel("tunnel", t.id) ? " sel" : ""}${closed ? " closed" + (row ? " row" : "") : ""}" ${attrs || ""} ${closed ? `data-act="fold" data-k="${esc(k)}"` : `data-act="seltun" data-tun="${id}"`}>` +
     `<div class="th">${hosts.length ? foldBtn(k, t.id) : ""}${typeIcon(t)}<button class="tt" data-act="seltun" data-tun="${id}" data-fk="t|${id}" title="${id}"><b>${hl(tunTitle(t))}</b><span>${hl(tunSub(t))}</span></button>` +
-    (st === "on" ? `<button class="btn sm quiet icon" data-act="down" data-tun="${id}" title="Disconnect" aria-label="Disconnect ${id}">${icon("power")}</button>` : "") + `</div>` + (closed ? `<div class="cl">` : "") +
+    (st === "on" && !inRow ? power : "") + `</div>` +
+    (closed ? `<div class="cl"><button class="sum" data-act="fold" data-k="${esc(k)}" title="Show them">${foldSum(t, hosts, kids, groupsOf(t).length)}</button>` : "") +
     (st === "on" && !closed ? `<div class="tl">${spark(t)}<span class="rates">${rateEl(t, "rx")}${rateEl(t, "tx")}</span></div>` : "") +
     (st === "waiting" ? `<div class="tnote">Waiting for a verification code</div>${codeForm(t, "map")}` : "") +
     (st === "failed" ? `<div class="tnote">Connection failed</div><div class="tacts"><button class="btn sm primary" data-act="up" data-tun="${id}">Retry</button><button class="btn sm" data-act="down" data-tun="${id}">Clear</button></div>` : "") +
-    (closed ? `<button class="sum" data-act="fold" data-k="${esc(k)}" title="Show them">${foldSum(t, hosts, kids, groupsOf(t).length)}</button>${st === "on" ? `<span class="rates">${rateEl(t, "rx")}${rateEl(t, "tx")}</span>` : ""}</div>`
+    (closed ? `${st === "on" ? `<span class="rates">${rateEl(t, "rx")}${rateEl(t, "tx")}</span>` : ""}${st === "on" && inRow ? power : ""}</div>`
       : meta ? `<div class="meta">${meta}</div>` : "") + `</div>`;
 }
 function hostCard(t, h) {
