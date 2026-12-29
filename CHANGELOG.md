@@ -3,6 +3,19 @@
 Notable changes to t-forward. Notes for 0.9.3 and earlier are on the
 [releases page](https://github.com/Asimatasert/t-forward/releases).
 
+## 0.11.1 - 2026-12-29
+
+### Changed
+
+- Panel: folded tunnels on the map line up in columns: name, counts, trouble,
+  state with its buttons, rates, switch. Ports that do not answer are named by
+  their service instead of the note of the forward. (#100)
+
+### Security
+
+- CLI: the ssh host keys of a tunnel are kept only when the file the container
+  leaves holds host keys and nothing else. (#96)
+
 ## 0.11.0 - 2026-12-24
 
 ### Added
