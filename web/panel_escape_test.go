@@ -92,8 +92,8 @@ func TestTEscPinnedInterpolations(t *testing.T) {
 		"through ${esc(t.jump.tun)}", "[esc(c.proc || (c.ip === \"127.0.0.1\" ? \"localhost\" : c.ip)), ",
 		// folding: keys hold tunnel names, CIDRs and inventory group names
 		`data-act="fold" data-k="${esc(k)}" data-fk="f|${esc(k)}"`, `aria-label="Details of ${esc(what)}"`, "<span>${esc(label)}</span>",
-		`<button class="sum" data-act="fold" data-k="${esc(k)}"`, "· ${esc(tunTitle(k))} ",
-		`· Not answering: ${esc(bad.slice(0, 2).join(", "))}`, `data-k="${esc(netKey(t, g))}"`,
+		`<button class="sum" data-act="fold" data-k="${esc(k)}"`, "${sep}${esc(tunTitle(k))} ",
+		`Not answering: ${esc(bad.slice(0, 2).join(", "))}`, `data-k="${esc(netKey(t, g))}"`,
 		// tree
 		`data-fk="${esc(o.fk)}"`, `data-key="${esc(o.key)}"`, "through ${esc(t.jump.tun)} @ ${esc(t.jump.host)}",
 		`.map((x) => hl(x)).join(" → ")`, `hl(t.server || "")`, `${hl(f.service || "port " + portOf(f.remote))}`, "${hl(f.note)}",
