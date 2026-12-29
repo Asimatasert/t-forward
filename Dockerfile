@@ -1,6 +1,6 @@
 # Base image: a supported Alpine branch, pinned by the multi-arch index digest
 # (bump the tag and the digest together; Dependabot does this).
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS build
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS build
 
 # microsocks (tiny SOCKS5 server) is not packaged in Alpine; build from source.
 # The release tarball is verified against a pinned SHA-256 (tag v1.0.5 is commit
@@ -21,7 +21,7 @@ RUN apk add --no-cache build-base curl \
     && make -C "/tmp/microsocks-${MICROSOCKS_VERSION}" \
     && cp "/tmp/microsocks-${MICROSOCKS_VERSION}/microsocks" /usr/local/bin/microsocks
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # openconnect -> SSL-VPN (fortinet/gp/anyconnect/...); strongswan -> IPsec/IKE
 # (FortiGate dialup: PSK + XAuth), the two families most VPN gateways speak.
